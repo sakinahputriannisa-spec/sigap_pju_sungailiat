@@ -1,0 +1,58 @@
+{
+    "_readme": [
+        "This file locks the dependencies of your project to a known state",
+        "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
+        "This file is @generated automatically"
+    ],
+    "content-hash": "29c502257b71d0f2228a20d6bd09fb6c",
+    "packages": [
+        {
+            "name": "vinsaj9/scrypt",
+            "version": "v1.4",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/vinsaj9/scrypt.git",
+                "reference": "b1a7ccdb5e67dae22a84e70c04271a293eda1ee6"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/vinsaj9/scrypt/zipball/b1a7ccdb5e67dae22a84e70c04271a293eda1ee6",
+                "reference": "b1a7ccdb5e67dae22a84e70c04271a293eda1ee6",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.1"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^9"
+            },
+            "type": "library",
+            "autoload": {
+                "files": [
+                    "src/functions.php"
+                ],
+                "classmap": [
+                    "src/"
+                ]
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "description": "Fork of https://github.com/windlace/scrypt to support PHP 8.1. Scrypt, pure PHP based on https://github.com/MPOS/php-mpos/blob/236cccd5d3178e99504bf2665db8bddfed6aa176/include/lib/scrypt.php",
+            "support": {
+                "source": "https://github.com/vinsaj9/scrypt/tree/v1.4"
+            },
+            "time": "2022-08-23T07:59:31+00:00"
+        }
+    ],
+    "packages-dev": [],
+    "aliases": [],
+    "minimum-stability": "stable",
+    "stability-flags": {},
+    "prefer-stable": false,
+    "prefer-lowest": false,
+    "platform": {},
+    "platform-dev": {},
+    "plugin-api-version": "2.9.0"
+}

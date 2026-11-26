@@ -1,0 +1,5 @@
+{
+    "require": {
+        "vinsaj9/scrypt": "^1.4"
+    }
+}

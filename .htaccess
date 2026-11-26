@@ -1,0 +1,12 @@
+Options -Indexes
+RewriteEngine On
+
+RewriteRule ^src/assets/(.*)$ dist/src/assets/$1 [END]
+RewriteRule ^(?:storage|backend|server|src|node_modules|\.git)(?:/|$) - [F,END,NC]
+RewriteRule ^(?:\.env[^/]*|composer\.(?:json|lock)|package(?:-lock)?\.json|bun\.lock|tsconfig\.json|vite\.config\.ts|server\.ts)$ - [F,END,NC]
+
+RewriteRule ^api(?:/.*)?$ backend/public/index.php [QSA,END]
+RewriteRule ^assets/(.*)$ dist/assets/$1 [END]
+RewriteRule ^uploads/ - [END]
+RewriteRule ^$ dist/index.html [END]
+RewriteRule ^.*$ dist/index.html [END]

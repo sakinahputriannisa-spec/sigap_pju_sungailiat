@@ -1,0 +1,6 @@
+{
+  "name": "SIP-PJU SUNGAILIAT",
+  "description": "Sistem Informasi Pelaporan dan Monitoring Kerusakan Lampu Penerangan Jalan Umum (PJU) Berbasis Geospasial di Kecamatan Sungailiat",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
