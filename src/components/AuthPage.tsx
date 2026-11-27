@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import type { User } from '../types';
 import { showError, showSuccess } from '../utils/alerts';
 import { apiRequest, setAuthToken } from '../utils/api';
+import { BrandLogo } from './BrandLogo';
 
 interface AuthPageProps {
   initialMode?: 'login' | 'register';
@@ -85,7 +86,7 @@ export function AuthPage({ initialMode = 'login', onBackHome, onAuthSuccess }: A
           {/* Left Security & Access Information Column */}
           <div className="lg:col-span-5 bg-[#134E4A] text-white p-7 flex flex-col justify-between">
             <div>
-              <div className="font-display text-xl font-bold tracking-tight">SIGAP-PJU Sungailiat</div>
+              <BrandLogo inverse className="mb-4" />
               <p className="text-xs text-slate-300 mt-1 leading-relaxed">
                 Sistem Informasi Pelaporan dan Monitoring Kerusakan Lampu Penerangan Jalan Umum Kecamatan Sungailiat.
               </p>

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { User, UserRole } from '../types';
+import { BrandLogo } from './BrandLogo';
 import { roleLabel } from './StatusBadge';
 
 export type NavKey =
@@ -127,10 +128,7 @@ export function DashboardLayout({
     <div className="flex flex-col h-full justify-between overflow-y-auto">
       <div>
         <div className="px-5 h-16 flex items-center border-b border-white/10">
-          <div>
-            <div className="font-display text-base font-bold tracking-tight text-white">SIGAP-PJU Sungailiat</div>
-            <div className="text-[11px] text-slate-300">Kecamatan Sungailiat</div>
-          </div>
+          <BrandLogo inverse />
         </div>
 
         <nav className="p-3 space-y-4">
@@ -229,6 +227,7 @@ export function DashboardLayout({
             >
               <Menu className="w-5 h-5" />
             </button>
+            <BrandLogo compact />
             <div className="text-sm text-slate-500 truncate">
               <span className="font-medium text-slate-400">SIGAP-PJU</span>
               <span className="mx-2 text-slate-300">/</span>

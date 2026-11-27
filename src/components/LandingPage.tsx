@@ -2,6 +2,7 @@ import { ArrowRight, ClipboardList, HelpCircle, MapPin, Menu, X } from 'lucide-r
 import { useEffect, useState } from 'react';
 import type { PublicReportProgress, PublicSummary, User } from '../types';
 import { apiUrl } from '../utils/api';
+import { BrandLogo } from './BrandLogo';
 import { PublicFaqView } from './public/PublicFaqView';
 import { PublicPjuMapView } from './public/PublicPjuMapView';
 import { PublicServicesProgressView } from './public/PublicServicesProgressView';
@@ -66,9 +67,9 @@ export function LandingPage({
           <button
             type="button"
             onClick={() => handleSelectTab('beranda')}
-            className="font-display text-lg font-bold tracking-tight text-[#134E4A] whitespace-nowrap shrink-0 cursor-pointer text-left"
+            className="shrink-0 cursor-pointer text-left"
           >
-            SIGAP-PJU Sungailiat
+            <BrandLogo />
           </button>
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
