@@ -12,20 +12,10 @@ Panduan menjalankan aplikasi melalui Apache Laragon dengan PHP dan MySQL. Antarm
 
 ### Langkah menjalankan
 
-1. Pastikan proyek berada di `C:\laragon\www\sigap-pju-sungailiat`.
+1. Pastikan folder proyek bernama `sigap_pju_sungailiat` dan berada di `C:\laragon\www\sigap_pju_sungailiat`.
 2. Jalankan Laragon, lalu klik **Start All** agar Apache dan MySQL aktif.
-3. URL yang diminta memakai garis bawah, sedangkan nama folder proyek memakai tanda hubung. Junction berikut sudah dibuat pada instalasi ini. Jika menyiapkan komputer lain, buat hanya jika path alias belum ada:
-
-   ```powershell
-   $target = 'C:\laragon\www\sigap-pju-sungailiat'
-   $alias = 'C:\laragon\www\sigap_pju_sungailiat'
-   if (-not (Test-Path -LiteralPath $alias)) {
-     New-Item -ItemType Junction -Path $alias -Target $target
-   }
-   ```
-
-4. Database `pju_sungailiat` sudah diimpor ke MySQL. Untuk memeriksanya, buka [phpMyAdmin](http://localhost/phpmyadmin), pilih database tersebut, lalu pastikan ada tabel `users`, `pju`, `jenis_kerusakan`, `laporan_kerusakan`, dan `riwayat_perbaikan`.
-5. Buka [http://localhost/sigap_pju_sungailiat/](http://localhost/sigap_pju_sungailiat/). Endpoint pemeriksaan API tersedia di [http://localhost/sigap_pju_sungailiat/api/health](http://localhost/sigap_pju_sungailiat/api/health).
+3. Database `pju_sungailiat` sudah diimpor ke MySQL. Untuk memeriksanya, buka [phpMyAdmin](http://localhost/phpmyadmin), pilih database tersebut, lalu pastikan ada tabel `users`, `pju`, `jenis_kerusakan`, `laporan_kerusakan`, dan `riwayat_perbaikan`.
+4. Buka [http://localhost/sigap_pju_sungailiat/](http://localhost/sigap_pju_sungailiat/). Endpoint pemeriksaan API tersedia di [http://localhost/sigap_pju_sungailiat/api/health](http://localhost/sigap_pju_sungailiat/api/health).
 
 Tidak perlu menjalankan `npm run dev` untuk membuka aplikasi. Apache menyajikan React build dan menangani endpoint PHP di URL yang sama.
 
