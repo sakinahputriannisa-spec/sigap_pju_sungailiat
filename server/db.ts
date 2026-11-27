@@ -19,6 +19,41 @@ export const db = new Database(dbPath);
 db.pragma('foreign_keys = ON');
 db.pragma('journal_mode = WAL');
 
+function applyReportWithdrawalMigration(): void {
+  const migrationId = '20261127_add_report_withdrawal_sqlite';
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      migration_id TEXT PRIMARY KEY,
+      applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+  const applied = db.prepare('SELECT migration_id FROM schema_migrations WHERE migration_id = ?').get(migrationId);
+  if (applied) return;
+
+  const migrationPath = path.resolve(
+    process.cwd(),
+    'server',
+    'migrations',
+    'migrations',
+    `${migrationId}.sql`
+  );
+  const migrationSql = fs.readFileSync(migrationPath, 'utf8');
+
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.transaction(() => {
+      db.exec(migrationSql);
+      const violations = db.pragma('foreign_key_check') as Array<{ table: string; rowid: number }>;
+      if (violations.length > 0) {
+        throw new Error(`Foreign key violations found after ${migrationId}.`);
+      }
+      db.prepare('INSERT INTO schema_migrations (migration_id) VALUES (?)').run(migrationId);
+    })();
+  } finally {
+    db.pragma('foreign_keys = ON');
+  }
+}
+
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
   const derivedKey = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -99,6 +134,7 @@ export function initDatabase(): void {
     CREATE INDEX IF NOT EXISTS idx_riwayat_officer ON riwayat_perbaikan(handled_by);
   `);
 
+  applyReportWithdrawalMigration();
   seedInitialData();
   syncAdminAndOfficers();
 }

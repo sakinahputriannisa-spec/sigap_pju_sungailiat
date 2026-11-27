@@ -114,7 +114,7 @@ export function registerApiRoutes(app: Express): void {
       JOIN jenis_kerusakan jk ON jk.damage_type_id = lr.damage_type_id
       LEFT JOIN users o ON o.user_id = lr.assigned_officer_id
       LEFT JOIN riwayat_perbaikan rp ON rp.report_id = lr.report_id
-      WHERE 1=1
+      WHERE lr.status NOT IN ('DITARIK', 'DITOLAK')
     `;
     const params: unknown[] = [];
 
@@ -152,14 +152,14 @@ export function registerApiRoutes(app: Express): void {
         (
           SELECT lr.description || ' (' || lr.status || ')'
           FROM laporan_kerusakan lr
-          WHERE lr.pju_id = p.pju_id
+          WHERE lr.pju_id = p.pju_id AND lr.status <> 'DITARIK'
           ORDER BY lr.report_date DESC, lr.report_id DESC
           LIMIT 1
         ) AS latest_report,
         (
           SELECT lr.report_date
           FROM laporan_kerusakan lr
-          WHERE lr.pju_id = p.pju_id
+          WHERE lr.pju_id = p.pju_id AND lr.status <> 'DITARIK'
           ORDER BY lr.report_date DESC, lr.report_id DESC
           LIMIT 1
         ) AS latest_report_date
@@ -719,6 +719,10 @@ export function registerApiRoutes(app: Express): void {
       lr.evidence_photo_url,
       lr.report_date,
       lr.status,
+      lr.withdrawal_reason,
+      lr.withdrawn_at,
+      lr.withdrawn_by,
+      lr.withdrawn_by_name,
       p.pju_code,
       p.road_name,
       p.address AS pju_address,
@@ -757,18 +761,21 @@ export function registerApiRoutes(app: Express): void {
     let sql = `${reportBaseSelect} WHERE 1=1`;
     const params: unknown[] = [];
 
-    // Strict backend enforcement: PETUGAS only sees reports assigned to them
+    // Petugas can also access withdrawn reports as read-only archive records.
     if (req.user!.role === 'PETUGAS') {
-      sql += ' AND lr.assigned_officer_id = ?';
+      sql += " AND (lr.assigned_officer_id = ? OR lr.status = 'DITARIK')";
       params.push(req.user!.user_id);
     }
 
     if (search) {
-      sql += ' AND (p.pju_code LIKE ? OR p.road_name LIKE ? OR u.full_name LIKE ? OR lr.description LIKE ?)';
+      sql += ` AND (
+        p.pju_code LIKE ? OR p.road_name LIKE ? OR u.full_name LIKE ?
+        OR lr.description LIKE ? OR lr.withdrawal_reason LIKE ? OR lr.withdrawn_by_name LIKE ?
+      )`;
       const like = `%${search}%`;
-      params.push(like, like, like, like);
+      params.push(like, like, like, like, like, like);
     }
-    if (status && ['MENUNGGU', 'DIPROSES', 'SELESAI'].includes(status)) {
+    if (status && ['MENUNGGU', 'DIPROSES', 'SELESAI', 'DITOLAK', 'DITARIK'].includes(status)) {
       sql += ' AND lr.status = ?';
       params.push(status);
     }
@@ -789,7 +796,7 @@ export function registerApiRoutes(app: Express): void {
   app.get('/api/reports/:id', requireAuth, (req: Request, res: Response) => {
     const reportId = Number(req.params.id);
     const row = db.prepare(`${reportBaseSelect} WHERE lr.report_id = ?`).get(reportId) as
-      | { user_id: number; assigned_officer_id: number | null }
+      | { user_id: number; assigned_officer_id: number | null; status: string }
       | undefined;
 
     if (!row) {
@@ -806,7 +813,8 @@ export function registerApiRoutes(app: Express): void {
     }
     if (
       req.user!.role === 'PETUGAS' &&
-      row.assigned_officer_id !== req.user!.user_id
+      row.assigned_officer_id !== req.user!.user_id &&
+      row.status !== 'DITARIK'
     ) {
       res.status(403).json({ success: false, message: 'Laporan ini tidak ditugaskan kepada Anda.' });
       return;
@@ -876,6 +884,62 @@ export function registerApiRoutes(app: Express): void {
     });
   });
 
+  app.post('/api/reports/:id/withdraw', requireAuth, requireRole('PELAPOR'), (req: Request, res: Response) => {
+    const reportId = Number(req.params.id);
+    const reason = sanitizeText(req.body?.withdrawal_reason);
+
+    if (!Number.isSafeInteger(reportId) || reportId < 1) {
+      res.status(422).json({ success: false, message: 'ID laporan tidak valid.' });
+      return;
+    }
+    if (!reason) {
+      res.status(422).json({ success: false, message: 'Alasan penarikan wajib diisi.' });
+      return;
+    }
+
+    const report = db
+      .prepare('SELECT report_id, user_id, status FROM laporan_kerusakan WHERE report_id = ?')
+      .get(reportId) as { report_id: number; user_id: number; status: string } | undefined;
+    if (!report) {
+      res.status(404).json({ success: false, message: 'Laporan tidak ditemukan.' });
+      return;
+    }
+    if (report.user_id !== req.user!.user_id) {
+      res.status(403).json({ success: false, message: 'Anda hanya dapat menarik laporan milik sendiri.' });
+      return;
+    }
+    if (report.status !== 'MENUNGGU') {
+      res.status(409).json({
+        success: false,
+        message: 'Hanya laporan berstatus MENUNGGU yang dapat ditarik.',
+      });
+      return;
+    }
+
+    const result = db
+      .prepare(
+        `UPDATE laporan_kerusakan
+         SET status = 'DITARIK', withdrawal_reason = ?, withdrawn_at = CURRENT_TIMESTAMP,
+             withdrawn_by = ?, withdrawn_by_name = ?
+         WHERE report_id = ? AND user_id = ? AND status = 'MENUNGGU'`
+      )
+      .run(reason, req.user!.user_id, req.user!.full_name, reportId, req.user!.user_id);
+    if (result.changes !== 1) {
+      res.status(409).json({
+        success: false,
+        message: 'Status laporan telah berubah. Muat ulang riwayat dan coba kembali.',
+      });
+      return;
+    }
+
+    const updated = db.prepare(`${reportBaseSelect} WHERE lr.report_id = ?`).get(reportId);
+    res.json({
+      success: true,
+      message: 'Laporan berhasil ditarik.',
+      data: updated,
+    });
+  });
+
   app.put('/api/reports/:id/assign', requireAuth, requireRole('ADMIN'), (req: Request, res: Response) => {
     const reportId = Number(req.params.id);
     const officerId = Number(req.body?.officer_id);
@@ -888,8 +952,8 @@ export function registerApiRoutes(app: Express): void {
       return;
     }
 
-    if (report.status === 'SELESAI') {
-      res.status(400).json({ success: false, message: 'Laporan yang sudah selesai tidak dapat ditugaskan ulang.' });
+    if (report.status !== 'MENUNGGU') {
+      res.status(400).json({ success: false, message: 'Hanya laporan berstatus MENUNGGU yang dapat ditugaskan.' });
       return;
     }
 
@@ -951,6 +1015,10 @@ export function registerApiRoutes(app: Express): void {
         success: false,
         message: 'Laporan yang sudah berstatus SELESAI tidak dapat diubah kembali untuk menjaga integritas riwayat.',
       });
+      return;
+    }
+    if (report.status === 'DITARIK' || report.status === 'DITOLAK') {
+      res.status(400).json({ success: false, message: 'Laporan yang ditarik atau ditolak tidak dapat diproses.' });
       return;
     }
 
@@ -1135,6 +1203,10 @@ export function registerApiRoutes(app: Express): void {
 
       if (!report) {
         res.status(404).json({ success: false, message: 'Laporan tidak ditemukan.' });
+        return;
+      }
+      if (report.status === 'DITARIK' || report.status === 'DITOLAK') {
+        res.status(400).json({ success: false, message: 'Laporan yang ditarik atau ditolak tidak dapat diperbaiki.' });
         return;
       }
       if (req.user!.role === 'PETUGAS' && report.assigned_officer_id !== req.user!.user_id) {
@@ -1370,7 +1442,10 @@ export function registerApiRoutes(app: Express): void {
     ).c;
 
     const assignedReports = db
-      .prepare(`${reportBaseSelect} WHERE lr.assigned_officer_id = ? ORDER BY lr.report_date DESC, lr.report_id DESC`)
+      .prepare(
+        `${reportBaseSelect} WHERE lr.assigned_officer_id = ? OR lr.status = 'DITARIK'
+         ORDER BY lr.report_date DESC, lr.report_id DESC`
+      )
       .all(uid);
 
     const recentRepairs = db

@@ -38,6 +38,14 @@ export function ReportStatusBadge({ status }: { status: ReportStatus }) {
       label: 'Selesai',
       cls: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
     },
+    DITOLAK: {
+      label: 'Ditolak',
+      cls: 'bg-rose-50 text-rose-800 border border-rose-200',
+    },
+    DITARIK: {
+      label: 'Ditarik',
+      cls: 'bg-slate-100 text-slate-700 border border-slate-300',
+    },
   };
 
   const item = map[status] ?? map.MENUNGGU;

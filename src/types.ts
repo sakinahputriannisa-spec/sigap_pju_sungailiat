@@ -1,6 +1,6 @@
 export type UserRole = 'ADMIN' | 'PETUGAS' | 'PELAPOR';
 export type PjuCondition = 'BAIK' | 'RUSAK' | 'DALAM_PERBAIKAN';
-export type ReportStatus = 'MENUNGGU' | 'DIPROSES' | 'SELESAI';
+export type ReportStatus = 'MENUNGGU' | 'DIPROSES' | 'SELESAI' | 'DITOLAK' | 'DITARIK';
 
 export interface User {
   user_id: number;
@@ -55,6 +55,10 @@ export interface DamageReport {
   evidence_photo_url: string | null;
   report_date: string;
   status: ReportStatus;
+  withdrawal_reason: string | null;
+  withdrawn_at: string | null;
+  withdrawn_by: number | null;
+  withdrawn_by_name: string | null;
   pju_code: string;
   road_name: string;
   pju_address: string;

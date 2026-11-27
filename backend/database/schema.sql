@@ -48,7 +48,11 @@ CREATE TABLE IF NOT EXISTS laporan_kerusakan (
   description TEXT NOT NULL,
   evidence_photo_url VARCHAR(255) NULL,
   report_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  status ENUM('MENUNGGU', 'DIPROSES', 'SELESAI') NOT NULL DEFAULT 'MENUNGGU',
+  status ENUM('MENUNGGU', 'DIPROSES', 'SELESAI', 'DITOLAK', 'DITARIK') NOT NULL DEFAULT 'MENUNGGU',
+  withdrawal_reason TEXT NULL,
+  withdrawn_at DATETIME NULL,
+  withdrawn_by BIGINT UNSIGNED NULL,
+  withdrawn_by_name VARCHAR(100) NULL,
   PRIMARY KEY (report_id),
   KEY idx_laporan_status (status),
   KEY idx_laporan_date (report_date),
@@ -59,7 +63,8 @@ CREATE TABLE IF NOT EXISTS laporan_kerusakan (
   CONSTRAINT fk_laporan_pju FOREIGN KEY (pju_id) REFERENCES pju (pju_id) ON DELETE CASCADE,
   CONSTRAINT fk_laporan_user FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE,
   CONSTRAINT fk_laporan_officer FOREIGN KEY (assigned_officer_id) REFERENCES users (user_id) ON DELETE SET NULL,
-  CONSTRAINT fk_laporan_damage_type FOREIGN KEY (damage_type_id) REFERENCES jenis_kerusakan (damage_type_id) ON DELETE RESTRICT
+  CONSTRAINT fk_laporan_damage_type FOREIGN KEY (damage_type_id) REFERENCES jenis_kerusakan (damage_type_id) ON DELETE RESTRICT,
+  CONSTRAINT fk_laporan_withdrawn_by FOREIGN KEY (withdrawn_by) REFERENCES users (user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS riwayat_perbaikan (

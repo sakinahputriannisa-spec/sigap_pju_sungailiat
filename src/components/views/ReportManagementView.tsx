@@ -163,6 +163,8 @@ export function ReportManagementView() {
             <option value="MENUNGGU">Menunggu</option>
             <option value="DIPROSES">Diproses</option>
             <option value="SELESAI">Selesai</option>
+            <option value="DITOLAK">Ditolak</option>
+            <option value="DITARIK">Ditarik</option>
           </select>
         </div>
 
@@ -235,7 +237,7 @@ export function ReportManagementView() {
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-                        {rep.status !== 'SELESAI' && (
+                        {(rep.status === 'MENUNGGU' || rep.status === 'DIPROSES') && (
                           <button
                             type="button"
                             onClick={() => openActionModal(rep)}
@@ -320,6 +322,18 @@ export function ReportManagementView() {
                     alt="Foto bukti kerusakan PJU"
                     className="max-h-60 rounded-lg border border-slate-200 object-cover"
                   />
+                </div>
+              )}
+
+              {detailReport.status === 'DITARIK' && (
+                <div className="p-3.5 bg-teal-50 border border-teal-200 rounded-lg space-y-2">
+                  <div className="text-xs font-semibold text-[#134E4A]">
+                    Alasan Penarikan · {formatDateId(detailReport.withdrawn_at)}
+                  </div>
+                  <div className="text-slate-800">{detailReport.withdrawal_reason}</div>
+                  {detailReport.withdrawn_by_name && (
+                    <div className="text-xs text-slate-600">Ditarik oleh: {detailReport.withdrawn_by_name}</div>
+                  )}
                 </div>
               )}
 

@@ -183,7 +183,7 @@ export function OfficerDashboardView({ mode }: { mode: 'dashboard' | 'assigned' 
                             Mulai Proses
                           </button>
                         )}
-                        {rep.status !== 'SELESAI' && (
+                        {(rep.status === 'MENUNGGU' || rep.status === 'DIPROSES') && (
                           <button
                             type="button"
                             onClick={() => {
@@ -241,6 +241,17 @@ export function OfficerDashboardView({ mode }: { mode: 'dashboard' | 'assigned' 
                   alt="Foto bukti kerusakan"
                   className="max-h-56 rounded-lg border border-slate-200 object-cover"
                 />
+              )}
+              {detailReport.status === 'DITARIK' && (
+                <div className="p-3.5 bg-teal-50 border border-teal-200 rounded-lg space-y-2">
+                  <div className="text-xs font-semibold text-[#134E4A]">
+                    Alasan Penarikan · {formatDateId(detailReport.withdrawn_at)}
+                  </div>
+                  <div className="text-slate-800">{detailReport.withdrawal_reason}</div>
+                  {detailReport.withdrawn_by_name && (
+                    <div className="text-xs text-slate-600">Ditarik oleh: {detailReport.withdrawn_by_name}</div>
+                  )}
+                </div>
               )}
               <PjuMap heightClass="h-[250px]" showControls={false} focusPjuId={detailReport.pju_id} />
             </div>

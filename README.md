@@ -36,6 +36,7 @@ Akun tersebut merupakan akun demo lokal. Ganti kata sandi sebelum aplikasi dipak
 - Database MySQL aktif: `pju_sungailiat`. Lokasi koneksi default ada di `backend\config\database.php` (Laragon: host `127.0.0.1`, port `3306`, pengguna `root`, kata sandi kosong). Pengaturan dapat dioverride menggunakan `PJU_DB_HOST`, `PJU_DB_PORT`, `PJU_DB_NAME`, `PJU_DB_USER`, dan `PJU_DB_PASSWORD`.
 - Tabel `pju` menyimpan koordinat sebagai `POINT SRID 4326`; aplikasi mengambil dan menampilkan koordinat sebagai GeoJSON.
 - Database SQLite lama tetap disimpan di `storage\pju_sungailiat.sqlite`. Backup sebelum migrasi tersedia di `storage\backups\pju_sungailiat.pre-php-mysql-migration.20261125.sqlite`. Jangan hapus kedua file tersebut sebelum backup tambahan diverifikasi.
+- Backend PHP Laragon menerapkan migrasi MySQL laporan penarikan otomatis pada request pertama; backend TypeScript menerapkan migrasi SQLite saat server dimulai. Keduanya mempertahankan laporan dan riwayat perbaikan yang sudah ada. Buat backup tambahan sebelum pembaruan.
 - Impor SQLite hanya diperlukan saat menyiapkan instalasi baru. Skrip `backend\scripts\import-sqlite.php` berjalan dalam mode dry-run secara default dan menolak target yang tabelnya sudah berisi data. Periksa hasil dry-run dan backup terlebih dahulu; gunakan `--apply` hanya untuk database MySQL kosong yang memang ditujukan untuk impor.
 
 ## Build ulang frontend (opsional)

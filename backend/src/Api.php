@@ -86,6 +86,9 @@ final class Api
         if ($method === 'POST' && $path === '/api/reports') {
             $this->createReport();
         }
+        if (preg_match('#^/api/reports/(\d+)/withdraw$#', $path, $match)) {
+            $this->withdrawReport($method, (int) $match[1]);
+        }
         if (preg_match('#^/api/reports/(\d+)/assign$#', $path, $match)) {
             $this->assignReport($method, (int) $match[1]);
         }
@@ -139,11 +142,11 @@ final class Api
 
     private function publicReports(): never
     {
-        $sql = $this->reportSelect() . ' WHERE 1=1';
+        $sql = $this->reportSelect() . " WHERE lr.status NOT IN ('DITARIK', 'DITOLAK')";
         $params = [];
         $status = $this->queryText('status');
         $search = $this->queryText('search');
-        if (in_array($status, ['MENUNGGU', 'DIPROSES', 'SELESAI'], true)) {
+        if (in_array($status, ['MENUNGGU', 'DIPROSES', 'SELESAI', 'DITOLAK', 'DITARIK'], true)) {
             $sql .= ' AND lr.status = ?';
             $params[] = $status;
         }
@@ -161,9 +164,9 @@ final class Api
                        ST_Latitude(p.location) AS latitude, ST_Longitude(p.location) AS longitude,
                        p.is_demo_sample, p.created_at,
                        (SELECT CONCAT(lr.description, ' (', lr.status, ')')
-                          FROM laporan_kerusakan lr WHERE lr.pju_id = p.pju_id
+                          FROM laporan_kerusakan lr WHERE lr.pju_id = p.pju_id AND lr.status <> 'DITARIK'
                           ORDER BY lr.report_date DESC, lr.report_id DESC LIMIT 1) AS latest_report,
-                       (SELECT lr.report_date FROM laporan_kerusakan lr WHERE lr.pju_id = p.pju_id
+                       (SELECT lr.report_date FROM laporan_kerusakan lr WHERE lr.pju_id = p.pju_id AND lr.status <> 'DITARIK'
                           ORDER BY lr.report_date DESC, lr.report_id DESC LIMIT 1) AS latest_report_date
                 FROM pju p WHERE 1=1";
         $params = [];
@@ -535,7 +538,7 @@ final class Api
         $sql = $this->reportSelect() . ' WHERE 1=1';
         $params = [];
         if ($user['role'] === 'PETUGAS') {
-            $sql .= ' AND lr.assigned_officer_id=?';
+            $sql .= " AND (lr.assigned_officer_id=? OR lr.status='DITARIK')";
             $params[] = $user['user_id'];
         }
         $search = $this->queryText('search');
@@ -543,10 +546,10 @@ final class Api
         $damageTypeId = (int) ($this->queryText('damage_type_id') ?: 0);
         $date = $this->queryText('date');
         if ($search !== '') {
-            $sql .= ' AND (p.pju_code LIKE ? OR p.road_name LIKE ? OR u.full_name LIKE ? OR lr.description LIKE ?)';
-            array_push($params, ...array_fill(0, 4, '%' . $search . '%'));
+            $sql .= ' AND (p.pju_code LIKE ? OR p.road_name LIKE ? OR u.full_name LIKE ? OR lr.description LIKE ? OR lr.withdrawal_reason LIKE ? OR lr.withdrawn_by_name LIKE ?)';
+            array_push($params, ...array_fill(0, 6, '%' . $search . '%'));
         }
-        if (in_array($status, ['MENUNGGU', 'DIPROSES', 'SELESAI'], true)) {
+        if (in_array($status, ['MENUNGGU', 'DIPROSES', 'SELESAI', 'DITOLAK', 'DITARIK'], true)) {
             $sql .= ' AND lr.status=?';
             $params[] = $status;
         }
@@ -575,7 +578,11 @@ final class Api
         if ($user['role'] === 'PELAPOR' && (int) $row['user_id'] !== (int) $user['user_id']) {
             $this->error('Anda tidak berhak melihat laporan pengguna lain.', 403);
         }
-        if ($user['role'] === 'PETUGAS' && (int) $row['assigned_officer_id'] !== (int) $user['user_id']) {
+        if (
+            $user['role'] === 'PETUGAS'
+            && (int) $row['assigned_officer_id'] !== (int) $user['user_id']
+            && $row['status'] !== 'DITARIK'
+        ) {
             $this->error('Laporan ini tidak ditugaskan kepada Anda.', 403);
         }
         $this->json(['success' => true, 'data' => $row]);
@@ -621,6 +628,48 @@ final class Api
         ], 201);
     }
 
+    private function withdrawReport(string $method, int $reportId): never
+    {
+        $user = $this->requireRole(['PELAPOR']);
+        if ($method !== 'POST') {
+            $this->methodNotAllowed();
+        }
+
+        $body = $this->body();
+        $reason = $this->text($body['withdrawal_reason'] ?? null);
+        if ($reason === '') {
+            $this->error('Alasan penarikan wajib diisi.', 422);
+        }
+
+        $report = $this->one('SELECT report_id,user_id,status FROM laporan_kerusakan WHERE report_id=?', [$reportId]);
+        if (!$report) {
+            $this->error('Laporan tidak ditemukan.', 404);
+        }
+        if ((int) $report['user_id'] !== (int) $user['user_id']) {
+            $this->error('Anda hanya dapat menarik laporan milik sendiri.', 403);
+        }
+        if ($report['status'] !== 'MENUNGGU') {
+            $this->error('Hanya laporan berstatus MENUNGGU yang dapat ditarik.', 409);
+        }
+
+        $updated = $this->run(
+            "UPDATE laporan_kerusakan
+             SET status='DITARIK',withdrawal_reason=?,withdrawn_at=CURRENT_TIMESTAMP,
+                 withdrawn_by=?,withdrawn_by_name=?
+             WHERE report_id=? AND user_id=? AND status='MENUNGGU'",
+            [$reason, $user['user_id'], $user['full_name'], $reportId, $user['user_id']]
+        );
+        if ($updated->rowCount() !== 1) {
+            $this->error('Status laporan telah berubah. Muat ulang riwayat dan coba kembali.', 409);
+        }
+
+        $this->json([
+            'success' => true,
+            'message' => 'Laporan berhasil ditarik.',
+            'data' => $this->one($this->reportSelect() . ' WHERE lr.report_id=?', [$reportId]),
+        ]);
+    }
+
     private function assignReport(string $method, int $reportId): never
     {
         $this->requireRole(['ADMIN']);
@@ -633,8 +682,8 @@ final class Api
         if (!$report) {
             $this->error('Laporan tidak ditemukan.', 404);
         }
-        if ($report['status'] === 'SELESAI') {
-            $this->error('Laporan yang sudah selesai tidak dapat ditugaskan ulang.', 400);
+        if ($report['status'] !== 'MENUNGGU') {
+            $this->error('Hanya laporan berstatus MENUNGGU yang dapat ditugaskan.', 400);
         }
         $officer = $this->one("SELECT user_id,full_name FROM users WHERE user_id=? AND role='PETUGAS'", [$officerId]);
         if (!$officer) {
@@ -679,6 +728,9 @@ final class Api
         }
         if ($report['status'] === 'SELESAI') {
             $this->error('Laporan yang sudah berstatus SELESAI tidak dapat diubah kembali untuk menjaga integritas riwayat.', 400);
+        }
+        if (in_array($report['status'], ['DITARIK', 'DITOLAK'], true)) {
+            $this->error('Laporan yang ditarik atau ditolak tidak dapat diproses.', 400);
         }
 
         $this->db->beginTransaction();
@@ -792,6 +844,10 @@ final class Api
                 if (!$report) {
                     $this->db->rollBack();
                     $this->error('Laporan tidak ditemukan.', 404);
+                }
+                if (in_array($report['status'], ['DITARIK', 'DITOLAK'], true)) {
+                    $this->db->rollBack();
+                    $this->error('Laporan yang ditarik atau ditolak tidak dapat diperbaiki.', 400);
                 }
                 if ($user['role'] === 'PETUGAS' && (int) $report['assigned_officer_id'] !== (int) $user['user_id']) {
                     $this->db->rollBack();
@@ -916,7 +972,7 @@ final class Api
         }
         $this->json(['success' => true, 'data' => [
             'metrics' => $metrics,
-            'assigned_reports' => $this->all($this->reportSelect() . ' WHERE lr.assigned_officer_id=? ORDER BY lr.report_date DESC,lr.report_id DESC', [$id]),
+            'assigned_reports' => $this->all($this->reportSelect() . " WHERE lr.assigned_officer_id=? OR lr.status='DITARIK' ORDER BY lr.report_date DESC,lr.report_id DESC", [$id]),
             'recent_repairs' => $this->all($this->repairSelect() . ' WHERE rp.handled_by=? ORDER BY rp.repair_date DESC LIMIT 5', [$id]),
         ]]);
     }
@@ -999,6 +1055,7 @@ final class Api
     {
         return 'SELECT lr.report_id,lr.pju_id,lr.user_id,lr.assigned_officer_id,lr.damage_type_id,
                        lr.description,lr.evidence_photo_url,lr.report_date,lr.status,
+                       lr.withdrawal_reason,lr.withdrawn_at,lr.withdrawn_by,lr.withdrawn_by_name,
                        p.pju_code,p.road_name,p.address AS pju_address,p.condition_status AS pju_condition,
                        ST_Latitude(p.location) AS latitude,ST_Longitude(p.location) AS longitude,
                        u.full_name AS reporter_name,u.phone_number AS reporter_phone,

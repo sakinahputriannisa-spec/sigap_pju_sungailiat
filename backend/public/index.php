@@ -2,11 +2,13 @@
 declare(strict_types=1);
 
 use Sigap\Api;
+use Sigap\DatabaseMigrations;
 
 $root = dirname(__DIR__, 2);
 $backend = dirname(__DIR__);
 require $backend . '/vendor/autoload.php';
 require $backend . '/src/Api.php';
+require $backend . '/src/DatabaseMigrations.php';
 
 $basePath = rtrim(getenv('PJU_BASE_PATH') ?: '/sigap_pju_sungailiat', '/');
 if ($basePath === '') {
@@ -39,6 +41,7 @@ try {
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
     ]);
+    DatabaseMigrations::apply($pdo, $backend);
 
     $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
     if ($basePath !== '' && str_starts_with($requestPath, $basePath . '/')) {

@@ -1,4 +1,4 @@
-import { CheckCircle2, ClipboardList, Clock, Eye, FilePlus2, ImagePlus, Wrench, X } from 'lucide-react';
+import { CheckCircle2, ClipboardList, Clock, Eye, FilePlus2, ImagePlus, Undo2, Wrench, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { DamageReport, DamageType, PjuGeoFeature, PjuItem, ReporterDashboardData, User } from '../../types';
 import { showError, showSuccess } from '../../utils/alerts';
@@ -367,6 +367,9 @@ export function MyReportsView() {
   const [reports, setReports] = useState<DamageReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState<DamageReport | null>(null);
+  const [withdrawReport, setWithdrawReport] = useState<DamageReport | null>(null);
+  const [withdrawalReason, setWithdrawalReason] = useState('');
+  const [withdrawing, setWithdrawing] = useState(false);
 
   const loadMyReports = useCallback(async () => {
     setLoading(true);
@@ -383,6 +386,31 @@ export function MyReportsView() {
   useEffect(() => {
     loadMyReports();
   }, [loadMyReports]);
+
+  const handleWithdraw = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!withdrawReport || !withdrawalReason.trim()) return;
+
+    setWithdrawing(true);
+    try {
+      const result = await apiRequest<{ success: boolean; message: string; data: DamageReport }>(
+        `/api/reports/${withdrawReport.report_id}/withdraw`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ withdrawal_reason: withdrawalReason }),
+        }
+      );
+      setDetail((current) => (current?.report_id === result.data.report_id ? result.data : current));
+      setWithdrawReport(null);
+      setWithdrawalReason('');
+      await showSuccess('Laporan Berhasil Ditarik', 'Laporan Anda telah ditarik dan tersimpan sebagai arsip.');
+      await loadMyReports();
+    } catch (err) {
+      await showError('Gagal Menarik Laporan', err instanceof Error ? err.message : 'Terjadi kesalahan.');
+    } finally {
+      setWithdrawing(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -404,7 +432,7 @@ export function MyReportsView() {
                 <th className="px-4 py-3">Kategori</th>
                 <th className="px-4 py-3">Tanggal Kirim</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Detail</th>
+                <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -433,7 +461,7 @@ export function MyReportsView() {
                     <td className="px-4 py-3">
                       <ReportStatusBadge status={rep.status} />
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => setDetail(rep)}
@@ -442,6 +470,19 @@ export function MyReportsView() {
                       >
                         <Eye className="w-4 h-4" />
                       </button>
+                      {rep.status === 'MENUNGGU' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWithdrawReport(rep);
+                            setWithdrawalReason('');
+                          }}
+                          className="inline-flex items-center gap-1 ml-1 px-2.5 py-1 text-xs font-semibold text-white bg-[#0D9488] hover:bg-[#0F766E] rounded-md cursor-pointer"
+                        >
+                          <Undo2 className="w-3.5 h-3.5" />
+                          Tarik Laporan
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -501,6 +542,18 @@ export function MyReportsView() {
                 </div>
               )}
 
+              {detail.status === 'DITARIK' && (
+                <div className="p-3.5 bg-teal-50 border border-teal-200 rounded-lg space-y-2">
+                  <div className="text-xs font-semibold text-[#134E4A]">
+                    Alasan Penarikan · {formatDateId(detail.withdrawn_at)}
+                  </div>
+                  <div className="text-slate-800">{detail.withdrawal_reason}</div>
+                  {detail.withdrawn_by_name && (
+                    <div className="text-xs text-slate-600">Ditarik oleh: {detail.withdrawn_by_name}</div>
+                  )}
+                </div>
+              )}
+
               {detail.officer_name && (
                 <div className="text-xs text-slate-600">
                   Ditangani oleh Petugas: <strong className="text-slate-900">{detail.officer_name}</strong>
@@ -518,10 +571,73 @@ export function MyReportsView() {
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600">
                   {detail.status === 'MENUNGGU'
                     ? 'Laporan Anda telah masuk dan sedang menunggu verifikasi serta penugasan petugas oleh Admin.'
-                    : 'Petugas lapangan sedang menindaklanjuti perbaikan di lokasi.'}
+                    : detail.status === 'DITARIK'
+                      ? 'Laporan ini telah ditarik dan disimpan sebagai arsip.'
+                      : detail.status === 'DITOLAK'
+                        ? 'Laporan ini telah ditolak.'
+                        : 'Petugas lapangan sedang menindaklanjuti perbaikan di lokasi.'}
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {withdrawReport && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-[#134E4A]">Tarik Laporan</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setWithdrawReport(null);
+                  setWithdrawalReason('');
+                }}
+                disabled={withdrawing}
+                className="p-1.5 text-slate-500 hover:text-slate-800 disabled:opacity-50 cursor-pointer"
+                aria-label="Tutup dialog"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleWithdraw} className="p-6 space-y-4">
+              <p className="text-sm text-slate-700">Apakah Anda yakin ingin menarik laporan ini?</p>
+              <div>
+                <label htmlFor="withdrawal-reason" className="block text-sm font-semibold text-slate-700 mb-1.5">
+                  Alasan Penarikan <span className="text-rose-600">*</span>
+                </label>
+                <textarea
+                  id="withdrawal-reason"
+                  required
+                  rows={4}
+                  value={withdrawalReason}
+                  onChange={(e) => setWithdrawalReason(e.target.value)}
+                  placeholder="Tuliskan alasan Anda menarik laporan ini..."
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setWithdrawReport(null);
+                    setWithdrawalReason('');
+                  }}
+                  disabled={withdrawing}
+                  className="px-4 py-2 text-sm font-semibold text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={withdrawing || !withdrawalReason.trim()}
+                  className="px-4 py-2 text-sm font-semibold text-white bg-[#0D9488] rounded-lg hover:bg-[#0F766E] disabled:opacity-50 cursor-pointer"
+                >
+                  {withdrawing ? 'Menyimpan...' : 'Konfirmasi Penarikan'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

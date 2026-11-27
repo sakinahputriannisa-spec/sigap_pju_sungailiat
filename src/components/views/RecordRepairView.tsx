@@ -44,7 +44,9 @@ export function RecordRepairView({
     ])
       .then(([repRes, pjuRes, dtRes, userRes]) => {
         if (!active) return;
-        const pendingOrActive = repRes.data.filter((r) => r.status !== 'SELESAI');
+        const pendingOrActive = repRes.data.filter(
+          (r) => r.status === 'MENUNGGU' || r.status === 'DIPROSES'
+        );
         setOpenReports(pendingOrActive);
         setPjus(pjuRes.data);
         setDamageTypes(dtRes.data);
