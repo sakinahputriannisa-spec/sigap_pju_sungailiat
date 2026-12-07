@@ -296,9 +296,9 @@ export function PjuManagementView() {
 
       {/* Create / Edit Modal with Interactive Map Picker */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 overflow-y-auto">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-3xl w-full my-8 overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
               <h3 className="font-display text-lg font-bold text-[#134E4A]">
                 {editingId ? `Edit Data ${pjuCode}` : 'Tambah Titik PJU Baru'}
               </h3>
@@ -311,7 +311,7 @@ export function PjuManagementView() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-5">
+            <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-5 overflow-y-auto min-h-0">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">Kode PJU *</label>
@@ -394,7 +394,7 @@ export function PjuManagementView() {
                   Pemilih Koordinat Peta Interaktif
                 </div>
                 <PjuMap
-                  heightClass="h-[260px]"
+                  heightClass="h-[220px] sm:h-[260px]"
                   showControls={false}
                   pickerMode
                   pickerCoords={{
@@ -405,7 +405,7 @@ export function PjuManagementView() {
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-200">
+              <div className="sticky bottom-0 flex items-center justify-end gap-3 pt-3 pb-1 border-t border-slate-200 bg-white">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
