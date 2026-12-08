@@ -1,5 +1,12 @@
 # SIGAP-PJU Sungailiat
 
+## Identitas Proyek
+
+- **Nama Sistem:** Sistem Informasi Gangguan dan Perbaikan PJU Sungailiat
+- **Nama Pemilik Proyek:** Annisa Sakinah Putri
+- **NIM:** 3042411033
+- **Kelas:** 24BD2
+
 Panduan menjalankan aplikasi melalui Apache Laragon dengan PHP dan MySQL. Antarmuka React disajikan dari hasil build di `dist`; Node.js/Vite tidak perlu berjalan saat aplikasi digunakan.
 
 ## Ringkasan Sistem
