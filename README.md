@@ -2,6 +2,51 @@
 
 Panduan menjalankan aplikasi melalui Apache Laragon dengan PHP dan MySQL. Antarmuka React disajikan dari hasil build di `dist`; Node.js/Vite tidak perlu berjalan saat aplikasi digunakan.
 
+## Ringkasan Sistem
+
+SIGAP-PJU Sungailiat adalah aplikasi untuk mengelola inventaris Penerangan Jalan Umum (PJU) dan tindak lanjut laporan kerusakan di Kecamatan Sungailiat. Masyarakat dapat menemukan lokasi PJU, mengirim dan melacak laporan; Admin mengelola data serta penugasan; Petugas mencatat pekerjaan lapangan dan hasil perbaikan. Informasi PJU dan progres laporan juga tersedia melalui halaman publik.
+
+## Tujuan Pengembangan
+
+- Memudahkan masyarakat menyampaikan kerusakan PJU beserta lokasi dan bukti foto.
+- Mendukung Admin dalam mengelola data PJU, laporan, pengguna, kategori kerusakan, dan penugasan petugas.
+- Membantu Petugas memantau tugas serta mencatat tindakan perbaikan.
+- Menyediakan peta, status laporan, riwayat, dan ringkasan statistik untuk mendukung pemantauan layanan PJU.
+
+## Fitur Utama Sistem
+
+- Halaman publik dengan peta persebaran PJU, pencarian lokasi, informasi layanan, FAQ, dan progres laporan.
+- Autentikasi dan dashboard sesuai peran Admin, Petugas, dan Pelapor.
+- Pengelolaan inventaris PJU, termasuk kondisi, alamat, koordinat, serta pemilihan lokasi di peta.
+- Pengiriman laporan kerusakan oleh Pelapor, termasuk foto bukti, pemantauan riwayat, dan penarikan laporan yang masih Menunggu dengan alasan.
+- Pengelolaan laporan oleh Admin: peninjauan, penugasan, pembaruan status, serta arsip laporan yang ditarik.
+- Pengelolaan kategori kerusakan dan akun pengguna.
+- Pencatatan serta penelusuran riwayat perbaikan oleh Admin dan Petugas.
+- Dashboard dan statistik kondisi PJU, laporan, kategori kerusakan, ruas jalan, serta kinerja petugas; Admin juga dapat mengunduh paket kode PHP/MySQL.
+
+## Teknologi yang Digunakan
+
+- **Antarmuka:** React 19, TypeScript, Vite, dan Tailwind CSS.
+- **Peta:** Leaflet dengan tile OpenStreetMap.
+- **Grafik dan elemen UI:** Chart.js, Lucide React, Motion, dan SweetAlert2.
+- **Backend operasional Laragon:** PHP 8.1+ dengan PDO, Apache, dan MySQL 8.0.16+.
+- **Backend pengembangan alternatif:** Node.js, Express, TypeScript/tsx, dan SQLite melalui `better-sqlite3`.
+- **Build dan pemeriksaan frontend:** npm, Vite, dan TypeScript (`tsc --noEmit`).
+
+## Struktur Database
+
+Database operasional MySQL menyimpan data dalam lima tabel utama:
+
+| Tabel | Data yang disimpan |
+| --- | --- |
+| `users` | Identitas akun, nomor telepon, kredensial, peran (`ADMIN`, `PETUGAS`, atau `PELAPOR`), dan waktu pembuatan akun. |
+| `pju` | Kode, alamat, ruas jalan, kondisi PJU, koordinat geografis `POINT SRID 4326`, penanda data contoh, dan waktu pembuatan. |
+| `jenis_kerusakan` | Nama kategori kerusakan dan keterangan opsional. |
+| `laporan_kerusakan` | Lokasi PJU, pelapor, petugas yang ditugaskan (jika ada), kategori, deskripsi, foto bukti, tanggal, dan status laporan. Informasi penarikan—alasan, waktu, identitas, dan nama pelapor—disimpan pada tabel ini. |
+| `riwayat_perbaikan` | Laporan terkait, petugas pelaksana, waktu perbaikan, dan deskripsi tindakan. Satu laporan memiliki paling banyak satu catatan perbaikan. |
+
+Relasi utama menggunakan foreign key: laporan merujuk ke PJU, pengguna pelapor, kategori kerusakan, serta secara opsional petugas yang ditugaskan dan pengguna yang menarik laporan. Riwayat perbaikan merujuk ke laporan dan pengguna pelaksana. Menghapus PJU atau pelapor akan menghapus laporan terkait; kategori yang masih dipakai tidak dapat dihapus; penghapusan akun petugas yang masih terhubung melepaskan penugasan atau ditolak jika akun tersebut tercatat sebagai pelaksana perbaikan. Status laporan yang digunakan meliputi `MENUNGGU`, `DIPROSES`, `SELESAI`, `DITOLAK`, dan `DITARIK`.
+
 ## Menjalankan melalui Laragon
 
 ### Persyaratan
