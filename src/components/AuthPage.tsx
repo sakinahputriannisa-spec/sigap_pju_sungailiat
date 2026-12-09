@@ -16,11 +16,12 @@ export function AuthPage({ initialMode = 'login', onBackHome, onAuthSuccess }: A
   const [loading, setLoading] = useState(false);
 
   // Login form
-  const [loginPhone, setLoginPhone] = useState('');
+  const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
   // Register form
   const [regName, setRegName] = useState('');
+  const [regUsername, setRegUsername] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regConfirm, setRegConfirm] = useState('');
@@ -31,7 +32,7 @@ export function AuthPage({ initialMode = 'login', onBackHome, onAuthSuccess }: A
     try {
       const res = await apiRequest<{ success: boolean; user: User; token?: string }>('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ phone_number: loginPhone, password: loginPassword }),
+        body: JSON.stringify({ username: loginUsername, password: loginPassword }),
       });
       setAuthToken(res.token);
       await showSuccess('Berhasil Masuk', `Selamat datang, ${res.user.full_name}`);
@@ -55,6 +56,7 @@ export function AuthPage({ initialMode = 'login', onBackHome, onAuthSuccess }: A
         method: 'POST',
         body: JSON.stringify({
           full_name: regName,
+          username: regUsername,
           phone_number: regPhone,
           password: regPassword,
           password_confirmation: regConfirm,
@@ -150,21 +152,22 @@ export function AuthPage({ initialMode = 'login', onBackHome, onAuthSuccess }: A
                 <div>
                   <h2 className="font-display text-xl font-bold text-[#134E4A]">Masuk ke SIGAP-PJU Sungailiat</h2>
                   <p className="text-sm text-slate-500 mt-1">
-                    Masukkan nomor telepon dan kata sandi akun Anda untuk masuk sesuai hak akses.
+                    Masukkan username dan kata sandi akun Anda untuk masuk sesuai hak akses.
                   </p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Nomor Telepon</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Username</label>
                   <div className="relative">
-                    <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
-                      type="tel"
+                      type="text"
                       required
-                      autoComplete="off"
-                      value={loginPhone}
-                      onChange={(e) => setLoginPhone(e.target.value)}
-                      placeholder="Masukkan nomor telepon terdaftar"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      value={loginUsername}
+                      onChange={(e) => setLoginUsername(e.target.value)}
+                      placeholder="Masukkan username"
                       className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30 focus:border-[#0D9488]"
                     />
                   </div>
@@ -220,6 +223,26 @@ export function AuthPage({ initialMode = 'login', onBackHome, onAuthSuccess }: A
                 </div>
 
                 <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Username *</label>
+                  <div className="relative">
+                    <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      required
+                      minLength={3}
+                      maxLength={30}
+                      pattern="[a-zA-Z0-9._-]{3,30}"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      value={regUsername}
+                      onChange={(e) => setRegUsername(e.target.value)}
+                      placeholder="Pilih username untuk masuk"
+                      className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30 focus:border-[#0D9488]"
+                    />
+                  </div>
+                </div>
+
+                <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">Nomor Telepon</label>
                   <div className="relative">
                     <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -232,6 +255,7 @@ export function AuthPage({ initialMode = 'login', onBackHome, onAuthSuccess }: A
                       className="w-full pl-9 pr-3 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0D9488]/30 focus:border-[#0D9488]"
                     />
                   </div>
+                  <p className="mt-1 text-xs text-slate-500">Nomor telepon hanya digunakan sebagai informasi kontak.</p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

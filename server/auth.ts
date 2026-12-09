@@ -6,6 +6,7 @@ export type UserRole = 'ADMIN' | 'PETUGAS' | 'PELAPOR';
 
 export interface AuthUser {
   user_id: number;
+  username: string;
   full_name: string;
   phone_number: string;
   role: UserRole;
@@ -113,7 +114,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   }
 
   const user = db
-    .prepare('SELECT user_id, full_name, phone_number, role, created_at FROM users WHERE user_id = ?')
+    .prepare('SELECT user_id, username, full_name, phone_number, role, created_at FROM users WHERE user_id = ?')
     .get(userId) as AuthUser | undefined;
 
   if (!user) {

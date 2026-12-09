@@ -202,6 +202,7 @@ final class Api
     {
         $body = $this->body();
         $name = $this->text($body['full_name'] ?? null);
+        $username = $this->username($body['username'] ?? null);
         $phone = $this->text($body['phone_number'] ?? null);
         $password = is_string($body['password'] ?? null) ? $body['password'] : '';
         $confirmation = is_string($body['password_confirmation'] ?? null) ? $body['password_confirmation'] : '';
@@ -210,6 +211,9 @@ final class Api
         }
         if (!preg_match('/^[0-9+\-\s]{8,15}$/', $phone)) {
             $this->error('Format nomor telepon tidak valid (8-15 digit).', 422);
+        }
+        if ($this->one('SELECT user_id FROM users WHERE username = ?', [$username])) {
+            $this->error('Username sudah digunakan.', 409);
         }
         if (strlen($password) < 6) {
             $this->error('Kata sandi minimal 6 karakter.', 422);
@@ -221,26 +225,26 @@ final class Api
             $this->error('Nomor telepon sudah terdaftar.', 409);
         }
         $this->run(
-            'INSERT INTO users (full_name, phone_number, password, role) VALUES (?, ?, ?, ?)',
-            [$name, $phone, password_hash($password, PASSWORD_DEFAULT), 'PELAPOR']
+            'INSERT INTO users (username, full_name, phone_number, password, role) VALUES (?, ?, ?, ?, ?)',
+            [$username, $name, $phone, password_hash($password, PASSWORD_DEFAULT), 'PELAPOR']
         );
         $id = (int) $this->db->lastInsertId();
         $token = $this->startSession($id);
-        $user = $this->one('SELECT user_id, full_name, phone_number, role, created_at FROM users WHERE user_id = ?', [$id]);
+        $user = $this->one('SELECT user_id, username, full_name, phone_number, role, created_at FROM users WHERE user_id = ?', [$id]);
         $this->json(['success' => true, 'user' => $user, 'token' => $token], 201);
     }
 
     private function login(): never
     {
         $body = $this->body();
-        $phone = $this->text($body['phone_number'] ?? null);
+        $username = strtolower($this->text($body['username'] ?? null));
         $password = is_string($body['password'] ?? null) ? $body['password'] : '';
-        if ($phone === '' || $password === '') {
-            $this->error('Nomor telepon dan kata sandi wajib diisi.', 422);
+        if ($username === '' || $password === '') {
+            $this->error('Username dan kata sandi wajib diisi.', 422);
         }
-        $user = $this->one('SELECT * FROM users WHERE phone_number = ?', [$phone]);
+        $user = $this->one('SELECT * FROM users WHERE username = ?', [$username]);
         if (!$user || !$this->verifyPassword($password, (string) $user['password'])) {
-            $this->error('Nomor telepon atau kata sandi salah.', 401);
+            $this->error('Username atau kata sandi salah.', 401);
         }
         if (str_contains((string) $user['password'], ':')) {
             $this->run('UPDATE users SET password = ? WHERE user_id = ?', [password_hash($password, PASSWORD_DEFAULT), $user['user_id']]);
@@ -296,7 +300,7 @@ final class Api
     private function listUsers(): never
     {
         $this->requireRole(['ADMIN']);
-        $sql = 'SELECT user_id, full_name, phone_number, role, created_at FROM users WHERE 1=1';
+        $sql = 'SELECT user_id, username, full_name, phone_number, role, created_at FROM users WHERE 1=1';
         $params = [];
         $role = $this->queryText('role');
         $search = $this->queryText('search');
@@ -305,9 +309,9 @@ final class Api
             $params[] = $role;
         }
         if ($search !== '') {
-            $sql .= ' AND (full_name LIKE ? OR phone_number LIKE ?)';
+            $sql .= ' AND (username LIKE ? OR full_name LIKE ? OR phone_number LIKE ?)';
             $like = '%' . $search . '%';
-            array_push($params, $like, $like);
+            array_push($params, $like, $like, $like);
         }
         $sql .= ' ORDER BY created_at DESC, user_id DESC';
         $this->json(['success' => true, 'data' => $this->all($sql, $params)]);
@@ -318,6 +322,7 @@ final class Api
         $this->requireRole(['ADMIN']);
         $body = $this->body();
         $name = $this->text($body['full_name'] ?? null);
+        $username = $this->username($body['username'] ?? null);
         $phone = $this->text($body['phone_number'] ?? null);
         $password = is_string($body['password'] ?? null) ? $body['password'] : '';
         $role = $this->text($body['role'] ?? null);
@@ -333,8 +338,11 @@ final class Api
         if ($this->one('SELECT user_id FROM users WHERE phone_number = ?', [$phone])) {
             $this->error('Nomor telepon sudah terdaftar.', 409);
         }
-        $this->run('INSERT INTO users (full_name, phone_number, password, role) VALUES (?, ?, ?, ?)', [
-            $name, $phone, password_hash($password, PASSWORD_DEFAULT), $role,
+        if ($this->one('SELECT user_id FROM users WHERE username = ?', [$username])) {
+            $this->error('Username sudah digunakan.', 409);
+        }
+        $this->run('INSERT INTO users (username, full_name, phone_number, password, role) VALUES (?, ?, ?, ?, ?)', [
+            $username, $name, $phone, password_hash($password, PASSWORD_DEFAULT), $role,
         ]);
         $this->json(['success' => true, 'data' => $this->userRecord((int) $this->db->lastInsertId())], 201);
     }
@@ -356,6 +364,7 @@ final class Api
                 $this->error('Pengguna tidak ditemukan.', 404);
             }
             $name = $this->text($body['full_name'] ?? null);
+            $username = $this->username($body['username'] ?? null);
             $phone = $this->text($body['phone_number'] ?? null);
             $role = $this->text($body['role'] ?? null);
             $password = is_string($body['password'] ?? null) ? $body['password'] : '';
@@ -368,15 +377,24 @@ final class Api
             if ($this->one('SELECT user_id FROM users WHERE phone_number = ? AND user_id <> ?', [$phone, $id])) {
                 $this->error('Nomor telepon sudah dipakai akun lain.', 409);
             }
+            if ($this->one('SELECT user_id FROM users WHERE username = ? AND user_id <> ?', [$username, $id])) {
+                $this->error('Username sudah digunakan akun lain.', 409);
+            }
+            if (
+                $this->isDemoUsername((string) $existing['username'], (string) $existing['role'])
+                && ($username !== $existing['username'] || $role !== $existing['role'])
+            ) {
+                $this->error('Username dan peran akun demo tidak dapat diubah.', 422);
+            }
             if ($password !== '' && strlen($password) < 6) {
                 $this->error('Kata sandi minimal 6 karakter.', 422);
             }
             if ($password !== '') {
-                $this->run('UPDATE users SET full_name=?, phone_number=?, role=?, password=? WHERE user_id=?', [
-                    $name, $phone, $role, password_hash($password, PASSWORD_DEFAULT), $id,
+                $this->run('UPDATE users SET username=?, full_name=?, phone_number=?, role=?, password=? WHERE user_id=?', [
+                    $username, $name, $phone, $role, password_hash($password, PASSWORD_DEFAULT), $id,
                 ]);
             } else {
-                $this->run('UPDATE users SET full_name=?, phone_number=?, role=? WHERE user_id=?', [$name, $phone, $role, $id]);
+                $this->run('UPDATE users SET username=?, full_name=?, phone_number=?, role=? WHERE user_id=?', [$username, $name, $phone, $role, $id]);
             }
             $this->json(['success' => true, 'data' => $this->userRecord($id)]);
         }
@@ -1030,7 +1048,7 @@ final class Api
 
     private function userRecord(int $id): ?array
     {
-        return $this->one('SELECT user_id,full_name,phone_number,role,created_at FROM users WHERE user_id=?', [$id]);
+        return $this->one('SELECT user_id,username,full_name,phone_number,role,created_at FROM users WHERE user_id=?', [$id]);
     }
 
     private function pjuRecord(int $id): ?array
@@ -1160,7 +1178,7 @@ final class Api
             $this->error('Autentikasi diperlukan. Silakan masuk terlebih dahulu.', 401);
         }
         $id = (int) ($_SESSION['user_id'] ?? 0);
-        $user = $this->one('SELECT user_id,full_name,phone_number,role,created_at FROM users WHERE user_id=?', [$id]);
+        $user = $this->one('SELECT user_id,username,full_name,phone_number,role,created_at FROM users WHERE user_id=?', [$id]);
         if (!$user) {
             $_SESSION = [];
             $this->error('Akun pengguna tidak ditemukan.', 401);
@@ -1203,6 +1221,24 @@ final class Api
     private function text(mixed $value): string
     {
         return is_string($value) || is_numeric($value) ? trim((string) $value) : '';
+    }
+
+    private function username(mixed $value): string
+    {
+        $username = strtolower($this->text($value));
+        if (!preg_match('/^[a-z0-9._-]{3,30}$/', $username)) {
+            $this->error('Username harus 3-30 karakter dan hanya berisi huruf, angka, titik, garis bawah, atau tanda hubung.', 422);
+        }
+        return $username;
+    }
+
+    private function isDemoUsername(string $username, string $role): bool
+    {
+        return in_array([$username, $role], [
+            ['admin', 'ADMIN'],
+            ['petugas', 'PETUGAS'],
+            ['pelapor', 'PELAPOR'],
+        ], true);
     }
 
     private function all(string $sql, array $params = []): array

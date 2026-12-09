@@ -34,7 +34,6 @@ function applyReportWithdrawalMigration(): void {
     process.cwd(),
     'server',
     'migrations',
-    'migrations',
     `${migrationId}.sql`
   );
   const migrationSql = fs.readFileSync(migrationPath, 'utf8');
@@ -52,6 +51,46 @@ function applyReportWithdrawalMigration(): void {
   } finally {
     db.pragma('foreign_keys = ON');
   }
+}
+
+function applyUsernameMigration(): void {
+  const migrationId = '20261209_add_usernames_sqlite';
+  const applied = db.prepare('SELECT migration_id FROM schema_migrations WHERE migration_id = ?').get(migrationId);
+  if (applied) return;
+
+  const columns = db.pragma('table_info(users)') as Array<{ name: string }>;
+  const hasUsername = columns.some((column) => column.name === 'username');
+  const migrationPath = path.resolve(process.cwd(), 'server', 'migrations', `${migrationId}.sql`);
+  const migrationSql = fs.readFileSync(migrationPath, 'utf8');
+
+  db.transaction(() => {
+    if (!hasUsername) {
+      db.exec(migrationSql);
+    } else {
+      db.exec(`
+        UPDATE users
+        SET username = CASE
+          WHEN role = 'ADMIN' AND phone_number = '081234567890' THEN 'admin'
+          WHEN role = 'PETUGAS' AND phone_number = '081234567891' THEN 'petugas'
+          WHEN role = 'PELAPOR' AND phone_number = '081234567893' THEN 'pelapor'
+          ELSE 'user_' || user_id
+        END
+        WHERE username IS NULL OR username = ''
+      `);
+    }
+
+    const indexes = db.pragma('index_list(users)') as Array<{ name: string; unique: number }>;
+    const usernameIsUnique = indexes.some((index) => {
+      if (!index.unique) return false;
+      const safeName = index.name.replace(/"/g, '""');
+      const columnsForIndex = db.pragma(`index_info("${safeName}")`) as Array<{ name: string }>;
+      return columnsForIndex.some((column) => column.name === 'username');
+    });
+    if (!usernameIsUnique) {
+      db.exec('CREATE UNIQUE INDEX idx_users_username ON users (username)');
+    }
+    db.prepare('INSERT INTO schema_migrations (migration_id) VALUES (?)').run(migrationId);
+  })();
 }
 
 export function hashPassword(password: string): string {
@@ -74,6 +113,7 @@ export function initDatabase(): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       user_id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE,
       full_name TEXT NOT NULL,
       phone_number TEXT UNIQUE NOT NULL,
       password TEXT NOT NULL,
@@ -135,15 +175,16 @@ export function initDatabase(): void {
   `);
 
   applyReportWithdrawalMigration();
+  applyUsernameMigration();
   seedInitialData();
   syncAdminAndOfficers();
 }
 
-const EXTRA_OFFICERS: Array<[string, string]> = [
-  ['Agus Setiawan', '081234567895'],
-  ['Dedi Kurniawan', '081234567896'],
-  ['Fajar Hidayat', '081234567897'],
-  ['Heri Saputra', '081234567898'],
+const EXTRA_OFFICERS: Array<[string, string, string]> = [
+  ['Agus Setiawan', '081234567895', 'petugas_7895'],
+  ['Dedi Kurniawan', '081234567896', 'petugas_7896'],
+  ['Fajar Hidayat', '081234567897', 'petugas_7897'],
+  ['Heri Saputra', '081234567898', 'petugas_7898'],
 ];
 
 function syncAdminAndOfficers(): void {
@@ -153,12 +194,12 @@ function syncAdminAndOfficers(): void {
 
   const checkPhone = db.prepare('SELECT user_id FROM users WHERE phone_number = ?');
   const insertOfficer = db.prepare(
-    "INSERT INTO users (full_name, phone_number, password, role) VALUES (?, ?, ?, 'PETUGAS')"
+    "INSERT INTO users (username, full_name, phone_number, password, role) VALUES (?, ?, ?, ?, 'PETUGAS')"
   );
 
-  for (const [fullName, phone] of EXTRA_OFFICERS) {
+  for (const [fullName, phone, username] of EXTRA_OFFICERS) {
     if (!checkPhone.get(phone)) {
-      insertOfficer.run(fullName, phone, hashPassword('petugas123'));
+      insertOfficer.run(username, fullName, phone, hashPassword('petugas123'));
     }
   }
 }
@@ -168,7 +209,7 @@ function seedInitialData(): void {
   if (userCount > 0) return;
 
   const insertUser = db.prepare(
-    'INSERT INTO users (full_name, phone_number, password, role) VALUES (?, ?, ?, ?)'
+    'INSERT INTO users (username, full_name, phone_number, password, role) VALUES (?, ?, ?, ?, ?)'
   );
   const insertDamageType = db.prepare(
     'INSERT INTO jenis_kerusakan (damage_name, description) VALUES (?, ?)'
@@ -184,14 +225,14 @@ function seedInitialData(): void {
   );
 
   const seedTx = db.transaction(() => {
-    const adminId = insertUser.run('Administrator UPT PJU', '081234567890', hashPassword('admin123'), 'ADMIN').lastInsertRowid as number;
-    const officer1Id = insertUser.run('Budi Santoso', '081234567891', hashPassword('petugas123'), 'PETUGAS').lastInsertRowid as number;
-    const officer2Id = insertUser.run('Rizki Pratama', '081234567892', hashPassword('petugas123'), 'PETUGAS').lastInsertRowid as number;
-    for (const [fullName, phone] of EXTRA_OFFICERS) {
-      insertUser.run(fullName, phone, hashPassword('petugas123'), 'PETUGAS');
+    const adminId = insertUser.run('admin', 'Administrator UPT PJU', '081234567890', hashPassword('admin123'), 'ADMIN').lastInsertRowid as number;
+    const officer1Id = insertUser.run('petugas', 'Budi Santoso', '081234567891', hashPassword('petugas123'), 'PETUGAS').lastInsertRowid as number;
+    const officer2Id = insertUser.run('petugas_2', 'Rizki Pratama', '081234567892', hashPassword('petugas123'), 'PETUGAS').lastInsertRowid as number;
+    for (const [fullName, phone, username] of EXTRA_OFFICERS) {
+      insertUser.run(username, fullName, phone, hashPassword('petugas123'), 'PETUGAS');
     }
-    const reporter1Id = insertUser.run('Siti Rahmawati', '081234567893', hashPassword('pelapor123'), 'PELAPOR').lastInsertRowid as number;
-    const reporter2Id = insertUser.run('Hendra Wijaya', '081234567894', hashPassword('pelapor123'), 'PELAPOR').lastInsertRowid as number;
+    const reporter1Id = insertUser.run('pelapor', 'Siti Rahmawati', '081234567893', hashPassword('pelapor123'), 'PELAPOR').lastInsertRowid as number;
+    const reporter2Id = insertUser.run('pelapor_2', 'Hendra Wijaya', '081234567894', hashPassword('pelapor123'), 'PELAPOR').lastInsertRowid as number;
 
     const damageCategories: Array<[string, string]> = [
       ['Lampu Mati', 'Lampu PJU padam total pada malam hari meskipun arus jaringan aktif.'],

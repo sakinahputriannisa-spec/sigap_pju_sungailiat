@@ -23,6 +23,7 @@ USE pju_sungailiat;
 -- A. Tabel users
 CREATE TABLE IF NOT EXISTS users (
   user_id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) NOT NULL UNIQUE,
   full_name VARCHAR(100) NOT NULL,
   phone_number VARCHAR(15) NOT NULL UNIQUE,
   password VARCHAR(255) NOT NULL,
@@ -98,16 +99,16 @@ CREATE TABLE IF NOT EXISTS riwayat_perbaikan (
 
 USE pju_sungailiat;
 
-INSERT INTO users (full_name, phone_number, password, role) VALUES
-('Administrator UPT PJU', '081234567890', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'ADMIN'),
-('Budi Santoso', '081234567891', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PETUGAS'),
-('Rizki Pratama', '081234567892', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PETUGAS'),
-('Siti Rahmawati', '081234567893', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PELAPOR'),
-('Hendra Wijaya', '081234567894', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PELAPOR'),
-('Agus Setiawan', '081234567895', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PETUGAS'),
-('Dedi Kurniawan', '081234567896', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PETUGAS'),
-('Fajar Hidayat', '081234567897', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PETUGAS'),
-('Heri Saputra', '081234567898', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PETUGAS');
+INSERT INTO users (username, full_name, phone_number, password, role) VALUES
+('admin', 'Administrator UPT PJU', '081234567890', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'ADMIN'),
+('petugas', 'Budi Santoso', '081234567891', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PETUGAS'),
+('petugas_2', 'Rizki Pratama', '081234567892', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PETUGAS'),
+('pelapor', 'Siti Rahmawati', '081234567893', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PELAPOR'),
+('pelapor_2', 'Hendra Wijaya', '081234567894', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PELAPOR'),
+('petugas_7895', 'Agus Setiawan', '081234567895', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PETUGAS'),
+('petugas_7896', 'Dedi Kurniawan', '081234567896', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PETUGAS'),
+('petugas_7897', 'Fajar Hidayat', '081234567897', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PETUGAS'),
+('petugas_7898', 'Heri Saputra', '081234567898', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'PETUGAS');
 
 INSERT INTO jenis_kerusakan (damage_name, description) VALUES
 ('Lampu Mati', 'Lampu PJU padam total pada malam hari meskipun arus jaringan aktif.'),
@@ -372,6 +373,13 @@ use App\\Core\\Database;
 
 class User
 {
+    public static function findByUsername(string $username): ?array
+    {
+        $stmt = Database::getConnection()->prepare('SELECT * FROM users WHERE username = ? LIMIT 1');
+        $stmt->execute([strtolower($username)]);
+        return $stmt->fetch() ?: null;
+    }
+
     public static function findByPhone(string $phone): ?array
     {
         $stmt = Database::getConnection()->prepare('SELECT * FROM users WHERE phone_number = ? LIMIT 1');
@@ -379,20 +387,20 @@ class User
         return $stmt->fetch() ?: null;
     }
 
-    public static function create(string $fullName, string $phone, string $password, string $role = 'PELAPOR'): int
+    public static function create(string $username, string $fullName, string $phone, string $password, string $role = 'PELAPOR'): int
     {
         $hash = password_hash($password, PASSWORD_BCRYPT);
         $stmt = Database::getConnection()->prepare(
-            'INSERT INTO users (full_name, phone_number, password, role) VALUES (?, ?, ?, ?)'
+            'INSERT INTO users (username, full_name, phone_number, password, role) VALUES (?, ?, ?, ?, ?)'
         );
-        $stmt->execute([$fullName, $phone, $hash, $role]);
+        $stmt->execute([strtolower($username), $fullName, $phone, $hash, $role]);
         return (int) Database::getConnection()->lastInsertId();
     }
 
     public static function all(): array
     {
         return Database::getConnection()
-            ->query('SELECT user_id, full_name, phone_number, role, created_at FROM users ORDER BY created_at DESC')
+            ->query('SELECT user_id, username, full_name, phone_number, role, created_at FROM users ORDER BY created_at DESC')
             ->fetchAll();
     }
 }
@@ -591,11 +599,11 @@ class AuthController
     public static function login(): void
     {
         $input = json_decode(file_get_contents('php://input'), true) ?? [];
-        $phone = trim($input['phone_number'] ?? '');
+        $username = strtolower(trim($input['username'] ?? ''));
         $pass = $input['password'] ?? '';
-        $user = User::findByPhone($phone);
+        $user = User::findByUsername($username);
         if (!$user || !password_verify($pass, $user['password'])) {
-            Response::json(['success' => false, 'message' => 'Nomor telepon atau kata sandi salah.'], 401);
+            Response::json(['success' => false, 'message' => 'Username atau kata sandi salah.'], 401);
         }
         if (session_status() === PHP_SESSION_NONE) session_start();
         unset($user['password']);
@@ -607,16 +615,20 @@ class AuthController
     {
         $input = json_decode(file_get_contents('php://input'), true) ?? [];
         $name = trim($input['full_name'] ?? '');
+        $username = strtolower(trim($input['username'] ?? ''));
         $phone = trim($input['phone_number'] ?? '');
         $pass = $input['password'] ?? '';
         $confirm = $input['password_confirmation'] ?? '';
-        if ($name === '' || $phone === '' || strlen($pass) < 6 || $pass !== $confirm) {
+        if ($name === '' || !preg_match('/^[a-z0-9._-]{3,30}$/', $username) || $phone === '' || strlen($pass) < 6 || $pass !== $confirm) {
             Response::json(['success' => false, 'message' => 'Data pendaftaran tidak valid.'], 422);
+        }
+        if (User::findByUsername($username)) {
+            Response::json(['success' => false, 'message' => 'Username sudah digunakan.'], 409);
         }
         if (User::findByPhone($phone)) {
             Response::json(['success' => false, 'message' => 'Nomor telepon sudah terdaftar.'], 409);
         }
-        $id = User::create($name, $phone, $pass, 'PELAPOR');
+        $id = User::create($username, $name, $phone, $pass, 'PELAPOR');
         Response::json(['success' => true, 'user_id' => $id], 201);
     }
 

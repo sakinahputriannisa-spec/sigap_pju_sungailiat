@@ -239,7 +239,7 @@ export function DashboardLayout({
             <div className="text-right">
               <div className="text-sm font-semibold text-slate-800 leading-tight">{user.full_name}</div>
               <div className="text-xs text-slate-500">
-                {roleLabel(user.role)} · <span className="font-mono-tabular">{user.phone_number}</span>
+                {roleLabel(user.role)} · @{user.username} · <span className="font-mono-tabular">{user.phone_number}</span>
               </div>
             </div>
           </div>

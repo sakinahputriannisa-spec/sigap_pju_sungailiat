@@ -4,6 +4,7 @@ export type ReportStatus = 'MENUNGGU' | 'DIPROSES' | 'SELESAI' | 'DITOLAK' | 'DI
 
 export interface User {
   user_id: number;
+  username: string;
   full_name: string;
   phone_number: string;
   role: UserRole;

@@ -73,13 +73,13 @@ Tidak perlu menjalankan `npm run dev` untuk membuka aplikasi. Apache menyajikan 
 
 ## Masuk ke aplikasi
 
-Gunakan nomor telepon sebagai nama pengguna:
+Masuk menggunakan username dan kata sandi. Nomor telepon tetap disimpan sebagai informasi kontak dan tidak digunakan untuk login.
 
-| Peran | Nomor telepon | Kata sandi |
-| --- | --- | --- |
-| Admin | `081234567890` | `admin123` |
-| Petugas | `081234567891` | `petugas123` |
-| Pelapor | `081234567893` | `pelapor123` |
+| Peran | Username | Kata sandi | Nomor telepon (kontak) |
+| --- | --- | --- | --- |
+| Admin | `admin` | `admin123` | `081234567890` |
+| Petugas | `petugas` | `petugas123` | `081234567891` |
+| Pelapor | `pelapor` | `pelapor123` | `081234567893` |
 
 Akun tersebut merupakan akun demo lokal. Ganti kata sandi sebelum aplikasi dipakai di lingkungan nyata.
 
@@ -88,7 +88,7 @@ Akun tersebut merupakan akun demo lokal. Ganti kata sandi sebelum aplikasi dipak
 - Database MySQL aktif: `pju_sungailiat`. Lokasi koneksi default ada di `backend\config\database.php` (Laragon: host `127.0.0.1`, port `3306`, pengguna `root`, kata sandi kosong). Pengaturan dapat dioverride menggunakan `PJU_DB_HOST`, `PJU_DB_PORT`, `PJU_DB_NAME`, `PJU_DB_USER`, dan `PJU_DB_PASSWORD`.
 - Tabel `pju` menyimpan koordinat sebagai `POINT SRID 4326`; aplikasi mengambil dan menampilkan koordinat sebagai GeoJSON.
 - Database SQLite lama tetap disimpan di `storage\pju_sungailiat.sqlite`. Backup sebelum migrasi tersedia di `storage\backups\pju_sungailiat.pre-php-mysql-migration.20261125.sqlite`. Jangan hapus kedua file tersebut sebelum backup tambahan diverifikasi.
-- Backend PHP Laragon menerapkan migrasi MySQL laporan penarikan otomatis pada request pertama; backend TypeScript menerapkan migrasi SQLite saat server dimulai. Keduanya mempertahankan laporan dan riwayat perbaikan yang sudah ada. Buat backup tambahan sebelum pembaruan.
+- Backend PHP Laragon menerapkan migrasi MySQL otomatis pada request pertama, dan backend TypeScript menerapkan migrasi SQLite saat server dimulai. Migrasi login menambahkan username untuk akun lama (username demo ditetapkan sesuai tabel di atas, akun lain memakai `user_<ID>`) tanpa menghapus akun atau mengubah nomor telepon dan kata sandi. Migrasi mempertahankan laporan serta riwayat perbaikan yang sudah ada; buat backup tambahan sebelum pembaruan.
 - Impor SQLite hanya diperlukan saat menyiapkan instalasi baru. Skrip `backend\scripts\import-sqlite.php` berjalan dalam mode dry-run secara default dan menolak target yang tabelnya sudah berisi data. Periksa hasil dry-run dan backup terlebih dahulu; gunakan `--apply` hanya untuk database MySQL kosong yang memang ditujukan untuk impor.
 
 ## Build ulang frontend (opsional)

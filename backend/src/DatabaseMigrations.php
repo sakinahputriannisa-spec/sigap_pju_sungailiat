@@ -29,25 +29,72 @@ final class DatabaseMigrations
         try {
             $check = $db->prepare('SELECT 1 FROM schema_migrations WHERE migration_id = ?');
             $check->execute([$migrationId]);
-            if ($check->fetchColumn()) {
-                return;
-            }
-
-            if (!self::reportWithdrawalSchemaReady($db)) {
-                $migrationPath = $backendRoot . '/database/migrations/' . $migrationId . '.sql';
-                $migrationSql = file_get_contents($migrationPath);
-                if ($migrationSql === false || trim($migrationSql) === '') {
-                    throw new RuntimeException('Report withdrawal migration SQL is missing or empty.');
+            if (!$check->fetchColumn()) {
+                if (!self::reportWithdrawalSchemaReady($db)) {
+                    $migrationPath = $backendRoot . '/database/migrations/' . $migrationId . '.sql';
+                    $migrationSql = file_get_contents($migrationPath);
+                    if ($migrationSql === false || trim($migrationSql) === '') {
+                        throw new RuntimeException('Report withdrawal migration SQL is missing or empty.');
+                    }
+                    $db->exec($migrationSql);
                 }
-                $db->exec($migrationSql);
+
+                $record = $db->prepare('INSERT INTO schema_migrations (migration_id) VALUES (?)');
+                $record->execute([$migrationId]);
             }
 
-            $record = $db->prepare('INSERT INTO schema_migrations (migration_id) VALUES (?)');
-            $record->execute([$migrationId]);
+            self::applyUsernameMigration($db);
         } finally {
             $release = $db->prepare('SELECT RELEASE_LOCK(?)');
             $release->execute([$lockName]);
         }
+    }
+
+    private static function applyUsernameMigration(PDO $db): void
+    {
+        $migrationId = '20261209_add_usernames';
+        $check = $db->prepare('SELECT 1 FROM schema_migrations WHERE migration_id = ?');
+        $check->execute([$migrationId]);
+        if ($check->fetchColumn()) {
+            return;
+        }
+
+        $column = $db->prepare(
+            'SELECT IS_NULLABLE FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?'
+        );
+        $column->execute(['users', 'username']);
+        $nullable = $column->fetchColumn();
+        if ($nullable === false) {
+            $db->exec('ALTER TABLE users ADD COLUMN username VARCHAR(50) NULL AFTER user_id');
+            $nullable = 'YES';
+        }
+
+        $db->exec(
+            "UPDATE users SET username = CASE
+                WHEN role = 'ADMIN' AND phone_number = '081234567890' THEN 'admin'
+                WHEN role = 'PETUGAS' AND phone_number = '081234567891' THEN 'petugas'
+                WHEN role = 'PELAPOR' AND phone_number = '081234567893' THEN 'pelapor'
+                ELSE CONCAT('user_', user_id)
+             END
+             WHERE username IS NULL OR username = ''"
+        );
+
+        if ($nullable === 'YES') {
+            $db->exec('ALTER TABLE users MODIFY COLUMN username VARCHAR(50) NOT NULL');
+        }
+
+        $index = $db->prepare(
+            'SELECT COUNT(*) FROM information_schema.STATISTICS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? AND NON_UNIQUE = 0'
+        );
+        $index->execute(['users', 'username']);
+        if ((int) $index->fetchColumn() === 0) {
+            $db->exec('CREATE UNIQUE INDEX uq_users_username ON users (username)');
+        }
+
+        $record = $db->prepare('INSERT INTO schema_migrations (migration_id) VALUES (?)');
+        $record->execute([$migrationId]);
     }
 
     private static function reportWithdrawalSchemaReady(PDO $db): bool

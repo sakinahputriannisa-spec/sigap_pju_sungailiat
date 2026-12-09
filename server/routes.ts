@@ -42,6 +42,14 @@ function sanitizeText(val: unknown): string {
   return typeof val === 'string' ? val.trim() : '';
 }
 
+function isDemoUsername(username: string, role: UserRole): boolean {
+  return (
+    (username === 'admin' && role === 'ADMIN') ||
+    (username === 'petugas' && role === 'PETUGAS') ||
+    (username === 'pelapor' && role === 'PELAPOR')
+  );
+}
+
 export function registerApiRoutes(app: Express): void {
   // ===========================================================================
   // PUBLIC SUMMARY & GEOSPATIAL MAP (GeoJSON)
@@ -223,6 +231,7 @@ export function registerApiRoutes(app: Express): void {
   // ===========================================================================
   app.post('/api/auth/register', (req: Request, res: Response) => {
     const fullName = sanitizeText(req.body?.full_name);
+    const username = sanitizeText(req.body?.username).toLowerCase();
     const phoneNumber = sanitizeText(req.body?.phone_number);
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const passwordConfirmation =
@@ -230,6 +239,13 @@ export function registerApiRoutes(app: Express): void {
 
     if (fullName.length < 3) {
       res.status(422).json({ success: false, message: 'Nama lengkap minimal 3 karakter.' });
+      return;
+    }
+    if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
+      res.status(422).json({
+        success: false,
+        message: 'Username harus 3-30 karakter dan hanya berisi huruf, angka, titik, garis bawah, atau tanda hubung.',
+      });
       return;
     }
     if (!/^[0-9+\-\s]{8,15}$/.test(phoneNumber)) {
@@ -252,35 +268,40 @@ export function registerApiRoutes(app: Express): void {
       res.status(409).json({ success: false, message: 'Nomor telepon sudah terdaftar.' });
       return;
     }
+    if (db.prepare('SELECT user_id FROM users WHERE username = ?').get(username)) {
+      res.status(409).json({ success: false, message: 'Username sudah digunakan.' });
+      return;
+    }
 
     const result = db
-      .prepare('INSERT INTO users (full_name, phone_number, password, role) VALUES (?, ?, ?, ?)')
-      .run(fullName, phoneNumber, hashPassword(password), 'PELAPOR');
+      .prepare('INSERT INTO users (username, full_name, phone_number, password, role) VALUES (?, ?, ?, ?, ?)')
+      .run(username, fullName, phoneNumber, hashPassword(password), 'PELAPOR');
 
     const userId = Number(result.lastInsertRowid);
     const token = setSessionCookie(req, res, userId);
 
     const createdUser = db
-      .prepare('SELECT user_id, full_name, phone_number, role, created_at FROM users WHERE user_id = ?')
+      .prepare('SELECT user_id, username, full_name, phone_number, role, created_at FROM users WHERE user_id = ?')
       .get(userId);
 
     res.status(201).json({ success: true, user: createdUser, token });
   });
 
   app.post('/api/auth/login', (req: Request, res: Response) => {
-    const phoneNumber = sanitizeText(req.body?.phone_number);
+    const username = sanitizeText(req.body?.username).toLowerCase();
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
-    if (!phoneNumber || !password) {
-      res.status(422).json({ success: false, message: 'Nomor telepon dan kata sandi wajib diisi.' });
+    if (!username || !password) {
+      res.status(422).json({ success: false, message: 'Username dan kata sandi wajib diisi.' });
       return;
     }
 
     const user = db
-      .prepare('SELECT * FROM users WHERE phone_number = ?')
-      .get(phoneNumber) as
+      .prepare('SELECT * FROM users WHERE username = ?')
+      .get(username) as
       | {
           user_id: number;
+          username: string;
           full_name: string;
           phone_number: string;
           password: string;
@@ -290,7 +311,7 @@ export function registerApiRoutes(app: Express): void {
       | undefined;
 
     if (!user || !verifyPassword(password, user.password)) {
-      res.status(401).json({ success: false, message: 'Nomor telepon atau kata sandi salah.' });
+      res.status(401).json({ success: false, message: 'Username atau kata sandi salah.' });
       return;
     }
 
@@ -300,6 +321,7 @@ export function registerApiRoutes(app: Express): void {
       token,
       user: {
         user_id: user.user_id,
+        username: user.username,
         full_name: user.full_name,
         phone_number: user.phone_number,
         role: user.role,
@@ -355,7 +377,7 @@ export function registerApiRoutes(app: Express): void {
     }
 
     const updated = db
-      .prepare('SELECT user_id, full_name, phone_number, role, created_at FROM users WHERE user_id = ?')
+      .prepare('SELECT user_id, username, full_name, phone_number, role, created_at FROM users WHERE user_id = ?')
       .get(req.user!.user_id);
 
     res.json({ success: true, user: updated });
@@ -368,7 +390,7 @@ export function registerApiRoutes(app: Express): void {
     const roleFilter = sanitizeText(req.query.role);
     const search = sanitizeText(req.query.search);
 
-    let sql = 'SELECT user_id, full_name, phone_number, role, created_at FROM users WHERE 1=1';
+    let sql = 'SELECT user_id, username, full_name, phone_number, role, created_at FROM users WHERE 1=1';
     const params: unknown[] = [];
 
     if (roleFilter && ['ADMIN', 'PETUGAS', 'PELAPOR'].includes(roleFilter)) {
@@ -376,8 +398,8 @@ export function registerApiRoutes(app: Express): void {
       params.push(roleFilter);
     }
     if (search) {
-      sql += ' AND (full_name LIKE ? OR phone_number LIKE ?)';
-      params.push(`%${search}%`, `%${search}%`);
+      sql += ' AND (username LIKE ? OR full_name LIKE ? OR phone_number LIKE ?)';
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
     }
     sql += ' ORDER BY created_at DESC, user_id DESC';
 
@@ -387,7 +409,7 @@ export function registerApiRoutes(app: Express): void {
 
   app.get('/api/users/:id', requireAuth, requireRole('ADMIN'), (req: Request, res: Response) => {
     const user = db
-      .prepare('SELECT user_id, full_name, phone_number, role, created_at FROM users WHERE user_id = ?')
+      .prepare('SELECT user_id, username, full_name, phone_number, role, created_at FROM users WHERE user_id = ?')
       .get(Number(req.params.id));
     if (!user) {
       res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
@@ -398,12 +420,17 @@ export function registerApiRoutes(app: Express): void {
 
   app.post('/api/users', requireAuth, requireRole('ADMIN'), (req: Request, res: Response) => {
     const fullName = sanitizeText(req.body?.full_name);
+    const username = sanitizeText(req.body?.username).toLowerCase();
     const phoneNumber = sanitizeText(req.body?.phone_number);
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const role = sanitizeText(req.body?.role) as UserRole;
 
     if (fullName.length < 3 || !/^[0-9+\-\s]{8,15}$/.test(phoneNumber)) {
       res.status(422).json({ success: false, message: 'Nama lengkap atau nomor telepon tidak valid.' });
+      return;
+    }
+    if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
+      res.status(422).json({ success: false, message: 'Format username tidak valid.' });
       return;
     }
     if (password.length < 6) {
@@ -420,13 +447,17 @@ export function registerApiRoutes(app: Express): void {
       res.status(409).json({ success: false, message: 'Nomor telepon sudah terdaftar.' });
       return;
     }
+    if (db.prepare('SELECT user_id FROM users WHERE username = ?').get(username)) {
+      res.status(409).json({ success: false, message: 'Username sudah digunakan.' });
+      return;
+    }
 
     const result = db
-      .prepare('INSERT INTO users (full_name, phone_number, password, role) VALUES (?, ?, ?, ?)')
-      .run(fullName, phoneNumber, hashPassword(password), role);
+      .prepare('INSERT INTO users (username, full_name, phone_number, password, role) VALUES (?, ?, ?, ?, ?)')
+      .run(username, fullName, phoneNumber, hashPassword(password), role);
 
     const created = db
-      .prepare('SELECT user_id, full_name, phone_number, role, created_at FROM users WHERE user_id = ?')
+      .prepare('SELECT user_id, username, full_name, phone_number, role, created_at FROM users WHERE user_id = ?')
       .get(Number(result.lastInsertRowid));
 
     res.status(201).json({ success: true, data: created });
@@ -434,19 +465,26 @@ export function registerApiRoutes(app: Express): void {
 
   app.put('/api/users/:id', requireAuth, requireRole('ADMIN'), (req: Request, res: Response) => {
     const targetId = Number(req.params.id);
-    const existing = db.prepare('SELECT user_id FROM users WHERE user_id = ?').get(targetId);
+    const existing = db.prepare('SELECT user_id, username, role FROM users WHERE user_id = ?').get(targetId) as
+      | { user_id: number; username: string; role: UserRole }
+      | undefined;
     if (!existing) {
       res.status(404).json({ success: false, message: 'Pengguna tidak ditemukan.' });
       return;
     }
 
     const fullName = sanitizeText(req.body?.full_name);
+    const username = sanitizeText(req.body?.username).toLowerCase();
     const phoneNumber = sanitizeText(req.body?.phone_number);
     const role = sanitizeText(req.body?.role) as UserRole;
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
     if (fullName.length < 3 || !/^[0-9+\-\s]{8,15}$/.test(phoneNumber)) {
       res.status(422).json({ success: false, message: 'Nama lengkap atau nomor telepon tidak valid.' });
+      return;
+    }
+    if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
+      res.status(422).json({ success: false, message: 'Format username tidak valid.' });
       return;
     }
     if (!['ADMIN', 'PETUGAS', 'PELAPOR'].includes(role)) {
@@ -461,13 +499,28 @@ export function registerApiRoutes(app: Express): void {
       res.status(409).json({ success: false, message: 'Nomor telepon sudah dipakai akun lain.' });
       return;
     }
+    const duplicateUsername = db
+      .prepare('SELECT user_id FROM users WHERE username = ? AND user_id != ?')
+      .get(username, targetId);
+    if (duplicateUsername) {
+      res.status(409).json({ success: false, message: 'Username sudah digunakan akun lain.' });
+      return;
+    }
+    if (
+      isDemoUsername(existing.username, existing.role) &&
+      (username !== existing.username || role !== existing.role)
+    ) {
+      res.status(422).json({ success: false, message: 'Username dan peran akun demo tidak dapat diubah.' });
+      return;
+    }
 
     if (password) {
       if (password.length < 6) {
         res.status(422).json({ success: false, message: 'Kata sandi minimal 6 karakter.' });
         return;
       }
-      db.prepare('UPDATE users SET full_name = ?, phone_number = ?, role = ?, password = ? WHERE user_id = ?').run(
+      db.prepare('UPDATE users SET username = ?, full_name = ?, phone_number = ?, role = ?, password = ? WHERE user_id = ?').run(
+        username,
         fullName,
         phoneNumber,
         role,
@@ -475,7 +528,8 @@ export function registerApiRoutes(app: Express): void {
         targetId
       );
     } else {
-      db.prepare('UPDATE users SET full_name = ?, phone_number = ?, role = ? WHERE user_id = ?').run(
+      db.prepare('UPDATE users SET username = ?, full_name = ?, phone_number = ?, role = ? WHERE user_id = ?').run(
+        username,
         fullName,
         phoneNumber,
         role,
@@ -484,7 +538,7 @@ export function registerApiRoutes(app: Express): void {
     }
 
     const updated = db
-      .prepare('SELECT user_id, full_name, phone_number, role, created_at FROM users WHERE user_id = ?')
+      .prepare('SELECT user_id, username, full_name, phone_number, role, created_at FROM users WHERE user_id = ?')
       .get(targetId);
 
     res.json({ success: true, data: updated });

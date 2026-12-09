@@ -682,6 +682,17 @@ export function ProfileView({ user, onProfileUpdated }: { user: User; onProfileU
 
       <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
         <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Username</label>
+          <input
+            type="text"
+            disabled
+            value={user.username}
+            className="w-full px-3 py-2 text-sm bg-slate-100 border border-slate-200 rounded-lg text-slate-600"
+          />
+          <p className="mt-1 text-xs text-slate-500">Username digunakan untuk masuk dan tidak dapat diubah dari halaman profil.</p>
+        </div>
+
+        <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1.5">Peran Akun</label>
           <input
             type="text"
@@ -704,7 +715,7 @@ export function ProfileView({ user, onProfileUpdated }: { user: User; onProfileU
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Nomor Telepon *</label>
+          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Nomor Telepon (Kontak) *</label>
           <input
             type="tel"
             required

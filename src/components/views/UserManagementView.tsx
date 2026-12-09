@@ -14,6 +14,7 @@ export function UserManagementView({ currentUserId }: { currentUserId: number })
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [fullName, setFullName] = useState('');
+  const [username, setUsername] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [role, setRole] = useState<UserRole>('PETUGAS');
   const [password, setPassword] = useState('');
@@ -41,6 +42,7 @@ export function UserManagementView({ currentUserId }: { currentUserId: number })
   const openCreate = () => {
     setEditingId(null);
     setFullName('');
+    setUsername('');
     setPhoneNumber('');
     setRole('PETUGAS');
     setPassword('');
@@ -50,6 +52,7 @@ export function UserManagementView({ currentUserId }: { currentUserId: number })
   const openEdit = (u: User) => {
     setEditingId(u.user_id);
     setFullName(u.full_name);
+    setUsername(u.username);
     setPhoneNumber(u.phone_number);
     setRole(u.role);
     setPassword('');
@@ -65,6 +68,7 @@ export function UserManagementView({ currentUserId }: { currentUserId: number })
           method: 'PUT',
           body: JSON.stringify({
             full_name: fullName,
+            username,
             phone_number: phoneNumber,
             role,
             password: password || undefined,
@@ -76,6 +80,7 @@ export function UserManagementView({ currentUserId }: { currentUserId: number })
           method: 'POST',
           body: JSON.stringify({
             full_name: fullName,
+            username,
             phone_number: phoneNumber,
             role,
             password,
@@ -137,7 +142,7 @@ export function UserManagementView({ currentUserId }: { currentUserId: number })
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama atau nomor telepon..."
+            placeholder="Cari username, nama, atau nomor telepon..."
             className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg"
           />
         </div>
@@ -162,6 +167,7 @@ export function UserManagementView({ currentUserId }: { currentUserId: number })
               <tr>
                 <th className="px-4 py-3">ID</th>
                 <th className="px-4 py-3">Nama Lengkap</th>
+                <th className="px-4 py-3">Username</th>
                 <th className="px-4 py-3">Nomor Telepon</th>
                 <th className="px-4 py-3">Peran</th>
                 <th className="px-4 py-3">Terdaftar</th>
@@ -171,13 +177,13 @@ export function UserManagementView({ currentUserId }: { currentUserId: number })
             <tbody className="divide-y divide-slate-200">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
                     Memuat data pengguna...
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
                     Tidak ada pengguna ditemukan.
                   </td>
                 </tr>
@@ -186,6 +192,7 @@ export function UserManagementView({ currentUserId }: { currentUserId: number })
                   <tr key={u.user_id} className="hover:bg-slate-50/70">
                     <td className="px-4 py-3 font-mono-tabular text-xs text-slate-500">#{u.user_id}</td>
                     <td className="px-4 py-3 font-semibold text-slate-900">{u.full_name}</td>
+                    <td className="px-4 py-3 font-mono-tabular text-slate-700">{u.username}</td>
                     <td className="px-4 py-3 font-mono-tabular text-slate-700">{u.phone_number}</td>
                     <td className="px-4 py-3">
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-[#134E4A] border border-slate-200">
@@ -242,6 +249,21 @@ export function UserManagementView({ currentUserId }: { currentUserId: number })
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Username *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={30}
+                  pattern="[a-zA-Z0-9._-]{3,30}"
+                  autoCapitalize="none"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  disabled={editingId !== null && ['admin', 'petugas', 'pelapor'].includes(username)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg disabled:bg-slate-100 disabled:text-slate-500"
+                />
+              </div>
+              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Nama Lengkap *</label>
                 <input
                   type="text"
@@ -267,6 +289,7 @@ export function UserManagementView({ currentUserId }: { currentUserId: number })
                 <select
                   value={role}
                   onChange={(e) => setRole(e.target.value as UserRole)}
+                  disabled={editingId !== null && ['admin', 'petugas', 'pelapor'].includes(username)}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                 >
                   <option value="ADMIN">Administrator</option>

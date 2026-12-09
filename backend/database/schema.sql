@@ -6,12 +6,14 @@ USE pju_sungailiat;
 
 CREATE TABLE IF NOT EXISTS users (
   user_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  username VARCHAR(50) NOT NULL,
   full_name VARCHAR(100) NOT NULL,
   phone_number VARCHAR(20) NOT NULL,
   password VARCHAR(255) NOT NULL,
   role ENUM('ADMIN', 'PETUGAS', 'PELAPOR') NOT NULL DEFAULT 'PELAPOR',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id),
+  UNIQUE KEY uq_users_username (username),
   UNIQUE KEY uq_users_phone (phone_number),
   KEY idx_users_role (role)
 ) ENGINE=InnoDB;

@@ -75,10 +75,32 @@ try {
         }
     };
 
-    $copyRows(
-        'users',
-        'INSERT INTO users (user_id, full_name, phone_number, password, role, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+    $usersRead = $source->query('SELECT * FROM users');
+    $usersInsert = $target->prepare(
+        'INSERT INTO users (user_id, username, full_name, phone_number, password, role, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)'
     );
+    while ($user = $usersRead->fetch()) {
+        $demoUsername = match ([$user['role'], $user['phone_number']]) {
+            ['ADMIN', '081234567890'] => 'admin',
+            ['PETUGAS', '081234567891'] => 'petugas',
+            ['PELAPOR', '081234567893'] => 'pelapor',
+            default => null,
+        };
+        $username = $demoUsername
+            ?? (is_string($user['username'] ?? null) && $user['username'] !== ''
+                ? strtolower($user['username'])
+                : 'user_' . $user['user_id']);
+        $usersInsert->execute([
+            $user['user_id'],
+            $username,
+            $user['full_name'],
+            $user['phone_number'],
+            $user['password'],
+            $user['role'],
+            $user['created_at'],
+        ]);
+    }
 
     $pjuRead = $source->query('SELECT * FROM pju');
     $pjuInsert = $target->prepare(
